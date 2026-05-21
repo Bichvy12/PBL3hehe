@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="VNL-FastFood.AppHost/VNL-FastFood.AppHost.csproj" />
+  <Project Path="VNL-FastFood.Server/VNL-FastFood.Server.csproj" />
+</Solution>
