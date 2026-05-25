@@ -1,4 +1,4 @@
-using System;
+ï»¿using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -63,6 +63,15 @@ namespace VNL_FastFood.Server.Migrations
                 keyColumn: "StoreID",
                 keyValue: "S002");
 
+            migrationBuilder.DropTable(
+                name: "OrderItems");
+
+            migrationBuilder.DropTable(
+                name: "Orders");
+
+            migrationBuilder.DropTable(
+                name: "Customers");
+
             migrationBuilder.CreateTable(
                 name: "Customers",
                 columns: table => new
@@ -119,16 +128,27 @@ namespace VNL_FastFood.Server.Migrations
                     OrderCode = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
                     CustomerID = table.Column<int>(type: "int", nullable: true),
                     AddressID = table.Column<int>(type: "int", nullable: true),
-                    OrderType = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
-                    Status = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
-                    PaymentMethod = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
+                    OrderType = table.Column<string>(type: "nvarchar(20)", maxLength: 20, nullable: false),
+                    Status = table.Column<string>(type: "nvarchar(20)", maxLength: 20, nullable: false),
                     Subtotal = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
-                    DeliveryCharge = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
-                    Tax = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
-                    Discount = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
+                    PromotionDiscount = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
+                    LoyaltyDiscount = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
+                    ShippingFee = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
+                    VatAmount = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
                     Total = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
+                    PaymentMethod = table.Column<string>(type: "nvarchar(30)", maxLength: 30, nullable: true),
+                    ReceivedAmount = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
+                    ChangeAmount = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
+                    CustomerPhone = table.Column<string>(type: "nvarchar(20)", maxLength: 20, nullable: true),
+                    CustomerName = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: true),
+                    CustomerPointsSnapshot = table.Column<int>(type: "int", nullable: true),
+                    RedeemedPoints = table.Column<int>(type: "int", nullable: true),
+                    PromotionID = table.Column<int>(type: "int", nullable: true),
                     Note = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
-                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false)
+                    ShiftID = table.Column<int>(type: "int", nullable: true),
+                    CashierPhone = table.Column<string>(type: "nvarchar(20)", maxLength: 20, nullable: true),
+                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    PaidAt = table.Column<DateTime>(type: "datetime2", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -223,9 +243,9 @@ namespace VNL_FastFood.Server.Migrations
                 values: new object[,]
                 {
                     { 1, "Burger" },
-                    { 2, "Gà rán" },
-                    { 3, "Ð? u?ng" },
-                    { 4, "Khoai tây" }
+                    { 2, "Gï¿½ rï¿½n" },
+                    { 3, "ï¿½? u?ng" },
+                    { 4, "Khoai tï¿½y" }
                 });
 
             migrationBuilder.InsertData(
@@ -233,8 +253,8 @@ namespace VNL_FastFood.Server.Migrations
                 columns: new[] { "RoleID", "RoleName" },
                 values: new object[,]
                 {
-                    { 1, "Qu?n lý" },
-                    { 2, "Thu ngân" },
+                    { 1, "Qu?n lï¿½" },
+                    { 2, "Thu ngï¿½n" },
                     { 3, "Ph?c v?" },
                     { 4, "B?p" }
                 });
@@ -244,8 +264,8 @@ namespace VNL_FastFood.Server.Migrations
                 columns: new[] { "StoreID", "Address", "StoreName" },
                 values: new object[,]
                 {
-                    { "S001", "12 Lê L?i, TP. Hu?", "Chi nhánh Hu? - Lê L?i" },
-                    { "S002", "45 Hùng Vuong, TP. Hu?", "Chi nhánh Hu? - Hùng Vuong" }
+                    { "S001", "12 Lï¿½ L?i, TP. Hu?", "Chi nhï¿½nh Hu? - Lï¿½ L?i" },
+                    { "S002", "45 Hï¿½ng Vuong, TP. Hu?", "Chi nhï¿½nh Hu? - Hï¿½ng Vuong" }
                 });
         }
     }

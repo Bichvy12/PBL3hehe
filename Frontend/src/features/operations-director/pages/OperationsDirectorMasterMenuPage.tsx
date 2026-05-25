@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
+import axiosClient from '../../../api/axiosClient';
 import { OperationsDirectorEmptyState, OperationsDirectorPageHeading, OperationsDirectorSection, OperationsDirectorStatCard } from '../components/OperationsDirectorPrimitives';
 import { useOperationsDirectorStore } from '../store/operationsDirectorStore';
 import type { MasterCombo, MasterMenuItem, MasterMenuStatus } from '../types';
@@ -54,6 +55,34 @@ export function OperationsDirectorMasterMenuPage() {
   const [form, setForm] = useState<MenuFormState>(emptyMenuForm);
   const [comboName, setComboName] = useState('');
   const [comboPrice, setComboPrice] = useState('');
+  const [uploading, setUploading] = useState(false);
+
+  const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+      setUploading(true);
+      const res = await axiosClient.post<{ ok: boolean; url: string }>('/upload', formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      });
+      if (res.data && res.data.ok) {
+        setForm(prev => ({ ...prev, image: res.data.url }));
+      } else {
+        window.alert('Upload ảnh thất bại.');
+      }
+    } catch (err: any) {
+      console.error(err);
+      window.alert(err.response?.data?.message || 'Có lỗi xảy ra khi upload ảnh.');
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const categories = useMemo(() => Array.from(new Set(masterMenuItems.map((item) => item.category))), [masterMenuItems]);
   const filteredItems = masterMenuItems.filter((item) => {
@@ -204,7 +233,16 @@ export function OperationsDirectorMasterMenuPage() {
             <label className="sm-form-field"><span>Phí dịch vụ (%)</span><input className="sm-input" type="number" min="0" value={form.serviceFeeRate} onChange={(event) => setForm({ ...form, serviceFeeRate: event.target.value })} /></label>
             <label className="sm-form-field"><span>Số chi nhánh áp dụng</span><input className="sm-input" type="number" min="0" value={form.availableBranches} onChange={(event) => setForm({ ...form, availableBranches: event.target.value })} /></label>
             <label className="sm-form-field"><span>Trạng thái</span><select className="sm-select" value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value as MasterMenuStatus })}><option value="active">Đang bán</option><option value="draft">Nháp</option><option value="inactive">Ngưng bán</option></select></label>
-            <label className="sm-form-field sm-form-field--full"><span>URL ảnh</span><input className="sm-input" value={form.image} onChange={(event) => setForm({ ...form, image: event.target.value })} /></label>
+            <div className="sm-form-field sm-form-field--full">
+              <span>URL ảnh</span>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <input className="sm-input" style={{ flex: 1 }} value={form.image} onChange={(event) => setForm({ ...form, image: event.target.value })} />
+                <label className="sm-btn sm-btn--secondary" style={{ cursor: 'pointer', margin: 0, padding: '8px 12px', display: 'inline-flex', alignItems: 'center', height: '38px', whiteSpace: 'nowrap' }}>
+                  {uploading ? 'Đang tải...' : 'Tải file ảnh'}
+                  <input type="file" accept="image/*" onChange={handleImageUpload} style={{ display: 'none' }} disabled={uploading} />
+                </label>
+              </div>
+            </div>
             <label className="sm-form-field sm-form-field--full"><span>Mô tả</span><textarea className="sm-textarea" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
             <label className="operations-director-checkbox-pill"><input type="checkbox" checked={form.isCombo} onChange={(event) => setForm({ ...form, isCombo: event.target.checked })} />Là combo</label>
             <div className="operations-director-form-actions"><button className="sm-btn sm-btn--secondary" type="button" onClick={resetForm}>Hủy</button><button className="sm-btn sm-btn--primary" type="submit">Lưu món</button></div>

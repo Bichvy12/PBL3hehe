@@ -3,7 +3,6 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { DeliveryOrderSummaryPanel } from '../components/cart/DeliveryOrderSummaryPanel';
 import { DeliveryMenuProductCard } from '../components/menu/DeliveryMenuProductCard';
 import { DeliveryOrderFlowStepper } from '../components/order/DeliveryOrderFlowStepper';
-import { deliveryCategories, deliveryMenuItems } from '../data';
 import {
   getDeliveryCurrentUser,
   getDeliveryFavoriteIds,
@@ -37,6 +36,8 @@ export function DeliveryOrderMenuPage() {
   const setSelectedCategory = useDeliveryStore((state) => state.setSelectedCategory);
   const addToCart = useDeliveryStore((state) => state.addToCart);
   const toggleFavorite = useDeliveryStore((state) => state.toggleFavorite);
+  const categories = useDeliveryStore((state) => state.categories);
+  const menuItems = useDeliveryStore((state) => state.menuItems);
 
   useEffect(() => {
     const toastMessage = (location.state as { toastMessage?: string } | null)?.toastMessage;
@@ -65,7 +66,7 @@ export function DeliveryOrderMenuPage() {
     return <Navigate to="/delivery" replace />;
   }
 
-  const filteredItems = deliveryMenuItems.filter(
+  const filteredItems = menuItems.filter(
     (item) => selectedCategory === 'all' || item.categoryKey === selectedCategory
   );
 
@@ -134,7 +135,7 @@ export function DeliveryOrderMenuPage() {
               All
             </button>
 
-            {deliveryCategories.map((category) => (
+            {categories.map((category) => (
               <button
                 key={category.id}
                 type="button"
@@ -155,7 +156,7 @@ export function DeliveryOrderMenuPage() {
                 <h1>
                   {selectedCategory === 'all'
                     ? 'All Menu'
-                    : deliveryCategories.find((category) => category.key === selectedCategory)?.name ?? 'Menu'}
+                    : categories.find((category) => category.key === selectedCategory)?.name ?? 'Menu'}
                 </h1>
               </div>
 

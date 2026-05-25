@@ -196,3 +196,4 @@ C:\Users\LOQ\Downloads\VNL-FastFood-20260517T021015Z-3-001\VNL-FastFood\VNL-Fast
 C:\Users\LOQ\Downloads\VNL-FastFood-20260517T021015Z-3-001\VNL-FastFood\VNL-FastFood.AppHost\obj\Debug\net10.0\VNL-FastFood.AppHost.pdb
 C:\Users\LOQ\Downloads\VNL-FastFood-20260517T021015Z-3-001\VNL-FastFood\VNL-FastFood.AppHost\obj\Debug\net10.0\VNL-FastFood.AppHost.genruntimeconfig.cache
 C:\Users\LOQ\Downloads\VNL-FastFood-20260517T021015Z-3-001\VNL-FastFood\VNL-FastFood.AppHost\obj\Debug\net10.0\ref\VNL-FastFood.AppHost.dll
+C:\Users\LOQ\Downloads\VNL-FastFood-20260517T021015Z-3-001\VNL-FastFood\VNL-FastFood.AppHost\obj\Debug\net10.0\VNL-FastFood.AppHost.sourcelink.json

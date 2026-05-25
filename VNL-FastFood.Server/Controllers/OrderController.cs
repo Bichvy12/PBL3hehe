@@ -32,7 +32,9 @@ namespace VNL_FastFood.Server.Controllers
                 .OrderByDescending(o => o.CreatedAt)
                 .FirstOrDefaultAsync();
 
-            return Ok(order);
+            if (order == null) return Ok(null);
+            var dto = await MapToDto(order);
+            return Ok(dto);
         }
 
         // ========================================================
@@ -52,13 +54,15 @@ namespace VNL_FastFood.Server.Controllers
                 Status = "pending",
                 ShiftID = activeShift?.ShiftID,
                 CashierPhone = activeShift?.CashierPhone,
-                CreatedAt = DateTime.Now
+                CreatedAt = DateTime.Now,
+                PaymentMethod = "cash"
             };
 
             _context.Orders.Add(order);
             await _context.SaveChangesAsync();
 
-            return Ok(order);
+            var dto = await MapToDto(order);
+            return Ok(dto);
         }
 
         // ========================================================
@@ -99,7 +103,8 @@ namespace VNL_FastFood.Server.Controllers
 
             // Load lại đơn để trả về
             var updated = await _context.Orders.Include(o => o.Items).FirstAsync(o => o.OrderID == orderId);
-            return Ok(updated);
+            var dto = await MapToDto(updated);
+            return Ok(dto);
         }
 
         // ========================================================
@@ -128,7 +133,8 @@ namespace VNL_FastFood.Server.Controllers
             await _context.SaveChangesAsync();
 
             var updated = await _context.Orders.Include(o => o.Items).FirstAsync(o => o.OrderID == orderId);
-            return Ok(updated);
+            var dto = await MapToDto(updated);
+            return Ok(dto);
         }
 
         // ========================================================
@@ -148,7 +154,8 @@ namespace VNL_FastFood.Server.Controllers
             await _context.SaveChangesAsync();
 
             var updated = await _context.Orders.Include(o => o.Items).FirstAsync(o => o.OrderID == orderId);
-            return Ok(updated);
+            var dto = await MapToDto(updated);
+            return Ok(dto);
         }
 
         // ========================================================
@@ -199,7 +206,8 @@ namespace VNL_FastFood.Server.Controllers
             await _context.SaveChangesAsync();
 
             var updated = await _context.Orders.Include(o => o.Items).FirstAsync(o => o.OrderID == orderId);
-            return Ok(updated);
+            var dto = await MapToDto(updated);
+            return Ok(dto);
         }
 
         // ========================================================
@@ -217,7 +225,8 @@ namespace VNL_FastFood.Server.Controllers
             await _context.SaveChangesAsync();
 
             var updated = await _context.Orders.Include(o => o.Items).FirstAsync(o => o.OrderID == orderId);
-            return Ok(updated);
+            var dto = await MapToDto(updated);
+            return Ok(dto);
         }
 
         // ========================================================
@@ -249,7 +258,8 @@ namespace VNL_FastFood.Server.Controllers
             await _context.SaveChangesAsync();
 
             var updated = await _context.Orders.Include(o => o.Items).FirstAsync(o => o.OrderID == orderId);
-            return Ok(updated);
+            var dto = await MapToDto(updated);
+            return Ok(dto);
         }
 
         // ========================================================
@@ -267,7 +277,8 @@ namespace VNL_FastFood.Server.Controllers
             await _context.SaveChangesAsync();
 
             var updated = await _context.Orders.Include(o => o.Items).FirstAsync(o => o.OrderID == orderId);
-            return Ok(updated);
+            var dto = await MapToDto(updated);
+            return Ok(dto);
         }
 
         // ========================================================
@@ -309,7 +320,8 @@ namespace VNL_FastFood.Server.Controllers
             await _context.SaveChangesAsync();
 
             var updated = await _context.Orders.Include(o => o.Items).FirstAsync(o => o.OrderID == orderId);
-            return Ok(new { ok = true, message = "Thanh toán thành công!", order = updated });
+            var dto = await MapToDto(updated);
+            return Ok(new { ok = true, message = "Thanh toán thành công!", order = dto });
         }
 
         // ========================================================
@@ -328,7 +340,8 @@ namespace VNL_FastFood.Server.Controllers
                 CustomerName = req.CustomerName,
                 Note = req.Note,
                 ShippingFee = req.ShippingFee,
-                CreatedAt = DateTime.Now
+                CreatedAt = DateTime.Now,
+                PaymentMethod = "cod"
             };
 
             decimal subtotal = 0;
@@ -358,7 +371,33 @@ namespace VNL_FastFood.Server.Controllers
             _context.Orders.Add(order);
             await _context.SaveChangesAsync();
 
-            return Ok(new { ok = true, message = "Đặt hàng delivery thành công!", order });
+            var dto = await MapToDto(order);
+            return Ok(new { ok = true, message = "Đặt hàng delivery thành công!", order = dto });
+        }
+
+        // ========================================================
+        // 13. TRACKING ĐƠN HÀNG PUBLIC
+        // ========================================================
+        [AllowAnonymous]
+        [HttpGet("track/{orderCode}")]
+        public async Task<IActionResult> TrackOrder(string orderCode, [FromQuery] string? phone = null)
+        {
+            var order = await _context.Orders
+                .Include(o => o.Items)
+                .FirstOrDefaultAsync(o => o.OrderCode == orderCode);
+
+            if (order == null)
+            {
+                return NotFound(new { ok = false, message = "Không tìm thấy đơn hàng." });
+            }
+
+            if (!string.IsNullOrEmpty(order.CustomerPhone) && order.CustomerPhone != phone)
+            {
+                return BadRequest(new { ok = false, message = "Số điện thoại không khớp với đơn hàng." });
+            }
+
+            var dto = await MapToDto(order);
+            return Ok(dto);
         }
 
         // ========================================================
@@ -371,6 +410,65 @@ namespace VNL_FastFood.Server.Controllers
             order.Total = order.Subtotal + order.VatAmount + order.ShippingFee
                         - order.PromotionDiscount - order.LoyaltyDiscount;
             if (order.Total < 0) order.Total = 0;
+        }
+
+        private string BuildImageUrl(string imagePath)
+        {
+            if (string.IsNullOrEmpty(imagePath)) return string.Empty;
+            if (imagePath.StartsWith("http") || imagePath.StartsWith("/images/")) return imagePath;
+            return $"{Request.Scheme}://{Request.Host}/uploads/{imagePath}";
+        }
+
+        private async Task<OrderDto?> MapToDto(Order? order)
+        {
+            if (order == null) return null;
+
+            var dishIds = order.Items.Select(i => i.DishID).Distinct().ToList();
+            var dishes = await _context.Dishes
+                .Where(d => dishIds.Contains(d.DishID))
+                .ToDictionaryAsync(d => d.DishID, d => d.ImagePath);
+
+            var dto = new OrderDto
+            {
+                OrderID = order.OrderID,
+                OrderCode = order.OrderCode,
+                OrderType = order.OrderType,
+                Status = order.Status,
+                Subtotal = order.Subtotal,
+                PromotionDiscount = order.PromotionDiscount,
+                LoyaltyDiscount = order.LoyaltyDiscount,
+                ShippingFee = order.ShippingFee,
+                VatAmount = order.VatAmount,
+                Total = order.Total,
+                PaymentMethod = order.PaymentMethod,
+                ReceivedAmount = order.ReceivedAmount,
+                ChangeAmount = order.ChangeAmount,
+                CustomerPhone = order.CustomerPhone,
+                CustomerName = order.CustomerName,
+                CustomerPointsSnapshot = order.CustomerPointsSnapshot,
+                RedeemedPoints = order.RedeemedPoints,
+                PromotionID = order.PromotionID,
+                PromotionTitle = order.PromotionID.HasValue 
+                    ? (await _context.Promotions.FindAsync(order.PromotionID.Value))?.Title 
+                    : null,
+                Note = order.Note,
+                ShiftID = order.ShiftID,
+                CashierPhone = order.CashierPhone,
+                CreatedAt = order.CreatedAt,
+                PaidAt = order.PaidAt,
+                Items = order.Items.Select(i => new OrderItemDto
+                {
+                    OrderItemID = i.OrderItemID,
+                    DishID = i.DishID,
+                    DishName = i.DishName,
+                    ImageUrl = dishes.TryGetValue(i.DishID, out var imgPath) ? BuildImageUrl(imgPath) : string.Empty,
+                    UnitPrice = i.UnitPrice,
+                    Quantity = i.Quantity,
+                    LineTotal = i.LineTotal
+                }).ToList()
+            };
+
+            return dto;
         }
     }
 

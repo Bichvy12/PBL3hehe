@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { deliveryCategories, deliveryMenuItems } from '../data';
 import { useDeliveryStore } from '../store/deliveryStore';
+import type { DeliveryCategoryKey } from '../types';
 
 /*
   ẢNH DÙNG Ở PUBLIC MENU:
@@ -12,16 +12,18 @@ import { useDeliveryStore } from '../store/deliveryStore';
 const previewLimit = 9;
 
 export function MenuPage() {
-  const [activeCategory, setActiveCategory] = useState<'all' | (typeof deliveryCategories)[number]['key']>('all');
+  const categories = useDeliveryStore((state) => state.categories);
+  const storeMenuItems = useDeliveryStore((state) => state.menuItems);
+  const [activeCategory, setActiveCategory] = useState<DeliveryCategoryKey | 'all'>('all');
   const openSignInModal = useDeliveryStore((state) => state.openSignInModal);
 
   const menuItems = useMemo(() => {
     const items = activeCategory === 'all'
-      ? deliveryMenuItems
-      : deliveryMenuItems.filter((item) => item.categoryKey === activeCategory);
+      ? storeMenuItems
+      : storeMenuItems.filter((item) => item.categoryKey === activeCategory);
 
     return items.slice(0, previewLimit);
-  }, [activeCategory]);
+  }, [activeCategory, storeMenuItems]);
 
   return (
     <main className="delivery-page-shell">
@@ -56,7 +58,7 @@ export function MenuPage() {
                 All Menu
               </button>
 
-              {deliveryCategories.map((category) => (
+              {categories.map((category) => (
                 <button
                   key={category.id}
                   type="button"

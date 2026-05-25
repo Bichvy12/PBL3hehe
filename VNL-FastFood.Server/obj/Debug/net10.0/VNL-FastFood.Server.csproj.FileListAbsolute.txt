@@ -369,3 +369,4 @@ C:\Users\LOQ\Downloads\VNL-FastFood-20260517T021015Z-3-001\VNL-FastFood\VNL-Fast
 C:\Users\LOQ\Downloads\VNL-FastFood-20260517T021015Z-3-001\VNL-FastFood\VNL-FastFood.Server\bin\Debug\net10.0\BCrypt.Net-Next.dll
 C:\Users\LOQ\Downloads\VNL-FastFood-20260517T021015Z-3-001\VNL-FastFood\VNL-FastFood.Server\bin\Debug\net10.0\Microsoft.AspNetCore.Authentication.JwtBearer.dll
 C:\Users\LOQ\Downloads\VNL-FastFood-20260517T021015Z-3-001\VNL-FastFood\VNL-FastFood.Server\bin\Debug\net10.0\VNL-FastFood.Server.exe
+C:\Users\LOQ\Downloads\VNL-FastFood-20260517T021015Z-3-001\VNL-FastFood\VNL-FastFood.Server\obj\Debug\net10.0\VNL-FastFood.Server.sourcelink.json

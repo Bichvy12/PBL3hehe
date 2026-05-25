@@ -65,8 +65,8 @@ export function DeliveryAddressBookPage() {
                     <button
                       type="button"
                       className="delivery-link-button delivery-link-button--danger"
-                      onClick={() => {
-                        const result = deleteAddress(address.id);
+                      onClick={async () => {
+                        const result = await deleteAddress(address.id);
                         setMessage(result.message);
                       }}
                     >

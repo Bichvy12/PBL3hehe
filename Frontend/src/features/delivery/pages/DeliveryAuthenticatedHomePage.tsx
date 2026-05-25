@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { deliveryMenuItems, deliveryOffers } from '../data';
+import { deliveryOffers } from '../data';
 import {
   getDeliveryCurrentOrders,
   getDeliveryCurrentUser,
@@ -26,6 +26,7 @@ export function DeliveryAuthenticatedHomePage() {
   const historyOrders = useDeliveryStore(getDeliveryCurrentOrders);
   const favoriteItems = useDeliveryStore(getDeliveryFavoriteMenuItems);
   const addToCart = useDeliveryStore((state) => state.addToCart);
+  const menuItems = useDeliveryStore((state) => state.menuItems);
 
   const [activeSlide, setActiveSlide] = useState(0);
 
@@ -33,10 +34,10 @@ export function DeliveryAuthenticatedHomePage() {
   const latestOrders = historyOrders.slice(0, 3);
 
   const quickOrderItems = useMemo(() => {
-    return deliveryMenuItems
+    return menuItems
       .filter((item) => item.isFeatured || item.categoryKey === 'promotions')
       .slice(0, 3);
-  }, []);
+  }, [menuItems]);
 
   useEffect(() => {
     if (slides.length <= 1) return undefined;

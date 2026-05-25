@@ -42,7 +42,7 @@ export function DeliveryAddressFormPage() {
     setError('');
   };
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     if (!form.city || !form.ward || !form.street || !form.houseNumber || !form.floorLevel || !form.roomOrCompany) {
@@ -54,14 +54,14 @@ export function DeliveryAddressFormPage() {
       setError('Delivery instructions không được chứa ký tự đặc biệt như < hoặc >.');
       return;
     }
-const payload = {
-  ...form,
-  label: editingAddress?.label ?? 'Địa chỉ giao hàng',
-  city: 'Đà Nẵng',
-};
-   const savedAddress = editingAddress
-  ? updateAddress(editingAddress.id, payload)
-  : addAddress(payload);
+    const payload = {
+      ...form,
+      label: editingAddress?.label ?? 'Địa chỉ giao hàng',
+      city: 'Đà Nẵng',
+    };
+    const savedAddress = editingAddress
+      ? await updateAddress(editingAddress.id, payload)
+      : await addAddress(payload);
 
     if (!savedAddress) {
       setError('Không thể lưu địa chỉ.');

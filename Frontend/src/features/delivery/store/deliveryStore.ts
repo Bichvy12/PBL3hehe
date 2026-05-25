@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import axiosClient from '../../../api/axiosClient';
 import { setCustomerAccessToken } from '../../../lib/authTokens';
+import { deliveryApi } from '../api/deliveryApi';
 
 // ============================================================================
 // PART 1: DELIVERY STORE (WEBSITE KHÁCH HÀNG ĐẶT ONLINE)
@@ -14,6 +15,7 @@ import {
   deliveryMenuItems,
   deliveryOrders,
   deliveryPaymentCards,
+  deliveryCategories,
 } from '../data';
 import type {
   DeliveryAddress,
@@ -25,6 +27,9 @@ import type {
   DeliveryCategoryKey,
   DeliveryPaymentMethod,
   DeliveryFavorite,
+  DeliveryCategory,
+  DeliveryOrderTimelineEvent,
+  DeliveryOrderStatus,
 } from '../types';
 
 export interface DeliveryRegisterInput {
@@ -86,6 +91,16 @@ export interface DeliveryStoreState {
   signInError: string;
   signInRedirectPath: string | null;
   reviewReady: boolean;
+  
+  // Dynamic API state
+  menuItems: DeliveryMenuItem[];
+  categories: DeliveryCategory[];
+
+  // Hydration actions
+  hydratePublicMenu: () => Promise<void>;
+  hydrateCustomerData: () => Promise<void>;
+  
+  // Actions
   signIn: (emailOrPhone: string, password: string) => Promise<boolean>;
   registerAccount: (payload: DeliveryRegisterInput) => Promise<{ ok: boolean; message: string; accountId?: string }>;
   resetPasswordWithEmail: (email: string, newPassword: string) => { ok: boolean; message: string };
@@ -110,20 +125,21 @@ export interface DeliveryStoreState {
   removeCoupon: () => void;
   setDeliveryInstructions: (value: string) => void;
   toggleFavorite: (menuItemId: string) => void;
-  addAddress: (payload: DeliveryAddressInput) => DeliveryAddress | null;
-  updateAddress: (addressId: string, payload: DeliveryAddressInput) => DeliveryAddress | null;
+  addAddress: (payload: DeliveryAddressInput) => Promise<DeliveryAddress | null>;
+  updateAddress: (addressId: string, payload: DeliveryAddressInput) => Promise<DeliveryAddress | null>;
   setDefaultAddress: (addressId: string) => void;
-  deleteAddress: (addressId: string) => { ok: boolean; message: string };
+  deleteAddress: (addressId: string) => Promise<{ ok: boolean; message: string }>;
   checkout: () => Promise<DeliveryOrder | null>;
   reorder: (orderId: string) => void;
+  trackOrder: (orderCode: string, phone: string) => Promise<DeliveryOrder | null>;
 }
 
 function findAccountById(customerId: string | null) {
   return deliveryAccounts.find((account) => account.id === customerId) ?? null;
 }
 
-function findMenuItem(menuItemId: string) {
-  return deliveryMenuItems.find((item) => item.id === menuItemId);
+function findMenuItem(menuItemId: string, menuItems: DeliveryMenuItem[]) {
+  return menuItems.find((item) => item.id === menuItemId);
 }
 
 function formatEtaFromAddress(address?: DeliveryAddress | null) {
@@ -150,6 +166,25 @@ function calculateCartSummary(cartItems: DeliveryCartItem[], appliedCouponCode: 
 
   const total = Math.max(subtotal + deliveryCharge + tax - discount, 0);
   return { subtotal, deliveryCharge, tax, discount, total };
+}
+
+function mapDbAddressToFrontend(dbAddr: any): DeliveryAddress {
+  return {
+    id: dbAddr.addressID?.toString() || dbAddr.id?.toString() || `addr-live-${Date.now()}`,
+    customerId: dbAddr.customerID?.toString() || '',
+    label: dbAddr.label || 'Địa chỉ giao hàng',
+    city: dbAddr.city || 'Đà Nẵng',
+    ward: dbAddr.ward || '',
+    street: dbAddr.street || '',
+    houseNumber: dbAddr.houseNumber || '',
+    buildingName: dbAddr.buildingName || '',
+    block: dbAddr.block || '',
+    floorLevel: dbAddr.floorLevel || '',
+    roomOrCompany: dbAddr.roomOrCompany || '',
+    deliveryInstructions: dbAddr.deliveryInstructions || '',
+    isDefault: dbAddr.isDefault || false,
+    estimatedDeliveryTime: dbAddr.city?.toLowerCase()?.includes('đà nẵng') ? '20 - 30 phút' : '30 - 40 phút'
+  };
 }
 
 function hydrateDefaultAddress(customerId: string | null) {
@@ -218,6 +253,114 @@ export const useDeliveryStore = create<DeliveryStoreState>()(
       signInRedirectPath: null,
       reviewReady: false,
 
+      // Initial fallbacks
+      menuItems: deliveryMenuItems,
+      categories: deliveryCategories,
+
+      hydratePublicMenu: async () => {
+        try {
+          const [catsRes, productsRes] = await Promise.all([
+            deliveryApi.getMenuCategories(),
+            deliveryApi.getMenuProducts(),
+          ]);
+          set({
+            categories: catsRes.data || [],
+            menuItems: productsRes.data || [],
+          });
+        } catch (error) {
+          console.warn("⚠️ API public menu load fail, using mock fallbacks:", error);
+        }
+      },
+
+      hydrateCustomerData: async () => {
+        const customerId = get().currentCustomerId;
+        if (!customerId) return;
+        try {
+          const numId = parseInt(customerId);
+          if (isNaN(numId)) return;
+          const [addressesRes, ordersRes] = await Promise.all([
+            deliveryApi.getAddresses(numId),
+            deliveryApi.getOrderHistory(numId),
+          ]);
+
+          const dbAddresses = addressesRes.data || [];
+          const dbOrders = ordersRes.data || [];
+
+          const addresses = dbAddresses.map(mapDbAddressToFrontend);
+
+          // Map summary orders to DeliveryOrder format
+          const stateMenuItems = get().menuItems || [];
+          const orders: DeliveryOrder[] = dbOrders.map((o: any) => {
+            const statusMap: Record<string, DeliveryOrderStatus> = {
+              'placed': 'placed',
+              'confirmed': 'confirmed',
+              'preparing': 'preparing',
+              'delivering': 'delivering',
+              'completed': 'completed',
+              'rejected': 'rejected',
+              'Placed': 'placed',
+              'Confirmed': 'confirmed',
+              'Preparing': 'preparing',
+              'Delivering': 'delivering',
+              'Completed': 'completed',
+              'Rejected': 'rejected'
+            };
+            const mappedStatus = statusMap[o.status] || 'placed';
+            const placedAt = o.createdAt || new Date().toISOString();
+            const timeline: DeliveryOrderTimelineEvent[] = [
+              { id: `dot-${o.orderID}-1`, status: 'placed', time: placedAt, actor: 'Customer', note: 'Đơn hàng vừa được tạo.' }
+            ];
+            if (mappedStatus !== 'placed') {
+              timeline.push({ id: `dot-${o.orderID}-2`, status: mappedStatus, time: new Date().toISOString(), actor: 'System', note: `Trạng thái: ${mappedStatus}` });
+            }
+
+            // Retrieve order items if returned from the updated history API
+            const items = (o.items || []).map((item: any) => {
+              const matchedMenuItem = stateMenuItems.find((mi) => mi.id === `dm-${item.dishID}`);
+              return {
+                id: item.orderItemID?.toString() || `doi-${item.dishID}-${Date.now()}`,
+                menuItemId: `dm-${item.dishID}`,
+                name: item.dishName || 'Món ăn',
+                image: matchedMenuItem?.image || item.imagePath || '/images/placeholder.png',
+                quantity: item.quantity,
+                unitPrice: item.unitPrice
+              };
+            });
+
+            return {
+              id: o.orderID.toString(),
+              code: o.orderCode || `ORD-${o.orderID}`,
+              customerId: customerId,
+              addressId: o.addressID?.toString() || '',
+              type: 'delivery',
+              status: mappedStatus,
+              subtotal: o.total,
+              discount: 0,
+              deliveryCharge: 0,
+              tax: 0,
+              total: o.total,
+              paymentMethod: (o.paymentMethod?.toLowerCase() === 'cash' ? 'cash' : 'card') as DeliveryPaymentMethod,
+              placedAt,
+              estimatedDeliveryTime: '25 - 35 phút',
+              items,
+              timeline
+            };
+          });
+
+          set({ addresses, orders });
+
+          const defaultAddr = addresses.find(a => a.isDefault) || addresses[0] || null;
+          if (defaultAddr) {
+            set({
+              selectedAddressId: defaultAddr.id,
+              deliveryTimeLabel: formatEtaFromAddress(defaultAddr)
+            });
+          }
+        } catch (error) {
+          console.warn("⚠️ API customer data load fail, using mock fallbacks:", error);
+        }
+      },
+
       signIn: async (emailOrPhone, password) => {
         const normalizedLogin = emailOrPhone.trim().toLowerCase();
         try {
@@ -239,6 +382,9 @@ export const useDeliveryStore = create<DeliveryStoreState>()(
             };
             set({ currentCustomerId: realCustomer.id, signInModalOpen: false, signInError: '', reviewReady: false });
             set((state) => ({ accounts: state.accounts.some(a => a.id === realCustomer.id) ? state.accounts : [realCustomer, ...state.accounts] }));
+            
+            // Hydrate customer data after login
+            await get().hydrateCustomerData();
             return true;
           }
           set({ signInError: 'Email hoặc mật khẩu chưa đúng.' });
@@ -306,7 +452,7 @@ export const useDeliveryStore = create<DeliveryStoreState>()(
         return { ok: true, message: 'Đã cập nhật thông tin tài khoản.' };
       },
 
-      signOut: () => set({ currentCustomerId: null, selectedAddressId: null, cartItems: [], appliedCouponCode: null, selectedPaymentMethod: 'card', deliveryTimeLabel: 'ASAP', deliveryInstructions: '', signInModalOpen: false, signInError: '', signInRedirectPath: null, reviewReady: false }),
+      signOut: () => set({ currentCustomerId: null, selectedAddressId: null, cartItems: [], appliedCouponCode: null, selectedPaymentMethod: 'card', deliveryTimeLabel: 'ASAP', deliveryInstructions: '', signInModalOpen: false, signInError: '', signInRedirectPath: null, reviewReady: false, addresses: [], orders: [] }),
       openSignInModal: (redirectPath = null) => set({ signInModalOpen: true, signInError: '', signInRedirectPath: redirectPath }),
       closeSignInModal: () => set({ signInModalOpen: false, signInError: '', signInRedirectPath: null }),
       clearSignInError: () => set({ signInError: '' }),
@@ -319,7 +465,7 @@ export const useDeliveryStore = create<DeliveryStoreState>()(
       setDeliveryTimeLabel: (deliveryTimeLabel) => set({ deliveryTimeLabel }),
 
       addToCart: (menuItemId) => {
-        const menuItem = findMenuItem(menuItemId);
+        const menuItem = findMenuItem(menuItemId, get().menuItems);
         if (!menuItem || !menuItem.available) return;
         set((state) => {
           const existing = state.cartItems.find((item) => item.menuItemId === menuItemId);
@@ -355,19 +501,83 @@ export const useDeliveryStore = create<DeliveryStoreState>()(
         });
       },
 
-      addAddress: (payload) => {
+      addAddress: async (payload) => {
         const customerId = get().currentCustomerId; if (!customerId) return null;
         const isFirstAddress = !get().addresses.some((address) => address.customerId === customerId);
+        
+        try {
+          const res = await deliveryApi.addAddress({
+            customerID: parseInt(customerId),
+            label: payload.label,
+            city: payload.city,
+            ward: payload.ward,
+            street: payload.street,
+            houseNumber: payload.houseNumber,
+            buildingName: payload.buildingName || '',
+            floorLevel: payload.floorLevel || '',
+            roomOrCompany: payload.roomOrCompany || '',
+            deliveryInstructions: payload.deliveryInstructions || '',
+            isDefault: isFirstAddress
+          });
+          
+          if (res.data.ok && res.data.data) {
+            const addedAddr = mapDbAddressToFrontend(res.data.data);
+            set((state) => ({
+              addresses: state.addresses.map((address) => isFirstAddress && address.customerId === customerId ? { ...address, isDefault: false } : address).concat(addedAddr),
+              selectedAddressId: isFirstAddress ? addedAddr.id : state.selectedAddressId,
+              deliveryTimeLabel: isFirstAddress ? formatEtaFromAddress(addedAddr) : state.deliveryTimeLabel,
+              reviewReady: false,
+              accounts: state.accounts.map((account) => account.id === customerId && isFirstAddress ? { ...account, defaultAddressId: addedAddr.id } : account)
+            }));
+            return addedAddr;
+          }
+        } catch (error) {
+          console.warn("⚠️ API addAddress fail, running fallback:", error);
+        }
+        
+        // Local Fallback
         const newAddress: DeliveryAddress = {
-          id: `addr-live-${Date.now()}`, customerId, label: payload.label, city: payload.city, ward: payload.ward, street: payload.street, houseNumber: payload.houseNumber, buildingName: payload.buildingName, block: payload.block, floorLevel: payload.floorLevel, roomOrCompany: payload.roomOrCompany, deliveryInstructions: payload.deliveryInstructions, isDefault: isFirstAddress, estimatedDeliveryTime: payload.city.toLowerCase().includes('đà nẵng') ? '20 - 30 phút' : '30 - 40 phút',
+          id: `addr-live-${Date.now()}`, customerId, label: payload.label, city: payload.city, ward: payload.ward, street: payload.street, houseNumber: payload.houseNumber, buildingName: payload.buildingName, floorLevel: payload.floorLevel, roomOrCompany: payload.roomOrCompany, deliveryInstructions: payload.deliveryInstructions, isDefault: isFirstAddress, estimatedDeliveryTime: payload.city.toLowerCase().includes('đà nẵng') ? '20 - 30 phút' : '30 - 40 phút',
         };
         set((state) => ({ addresses: state.addresses.map((address) => isFirstAddress && address.customerId === customerId ? { ...address, isDefault: false } : address).concat(newAddress), selectedAddressId: isFirstAddress ? newAddress.id : state.selectedAddressId, deliveryTimeLabel: isFirstAddress ? formatEtaFromAddress(newAddress) : state.deliveryTimeLabel, reviewReady: false, accounts: state.accounts.map((account) => account.id === customerId && isFirstAddress ? { ...account, defaultAddressId: newAddress.id } : account) }));
         return newAddress;
       },
 
-      updateAddress: (addressId, payload) => {
+      updateAddress: async (addressId, payload) => {
+        const customerId = get().currentCustomerId; if (!customerId) return null;
+        try {
+          const dbId = parseInt(addressId);
+          if (!isNaN(dbId)) {
+            const res = await deliveryApi.updateAddress(dbId, {
+              customerID: parseInt(customerId),
+              label: payload.label,
+              city: payload.city,
+              ward: payload.ward,
+              street: payload.street,
+              houseNumber: payload.houseNumber,
+              buildingName: payload.buildingName || '',
+              floorLevel: payload.floorLevel || '',
+              roomOrCompany: payload.roomOrCompany || '',
+              deliveryInstructions: payload.deliveryInstructions || '',
+              isDefault: false
+            });
+            if (res.data.ok && res.data.data) {
+              const updatedAddr = mapDbAddressToFrontend(res.data.data);
+              set((state) => ({
+                addresses: state.addresses.map((address) => (address.id === addressId ? updatedAddr : address)),
+                deliveryTimeLabel: state.selectedAddressId === addressId ? formatEtaFromAddress(updatedAddr) : state.deliveryTimeLabel,
+                reviewReady: false
+              }));
+              return updatedAddr;
+            }
+          }
+        } catch (error) {
+          console.warn("⚠️ API updateAddress fail, running fallback:", error);
+        }
+
+        // Local Fallback
         const targetAddress = get().addresses.find((address) => address.id === addressId); if (!targetAddress) return null;
-        const updatedAddress: DeliveryAddress = { ...targetAddress, label: payload.label, city: payload.city, ward: payload.ward, street: payload.street, houseNumber: payload.houseNumber, buildingName: payload.buildingName, block: payload.block, floorLevel: payload.floorLevel, roomOrCompany: payload.roomOrCompany, deliveryInstructions: payload.deliveryInstructions, estimatedDeliveryTime: payload.city.toLowerCase().includes('đà nẵng') ? '20 - 30 phút' : '30 - 40 phút' };
+        const updatedAddress: DeliveryAddress = { ...targetAddress, label: payload.label, city: payload.city, ward: payload.ward, street: payload.street, houseNumber: payload.houseNumber, buildingName: payload.buildingName, floorLevel: payload.floorLevel, roomOrCompany: payload.roomOrCompany, deliveryInstructions: payload.deliveryInstructions, estimatedDeliveryTime: payload.city.toLowerCase().includes('đà nẵng') ? '20 - 30 phút' : '30 - 40 phút' };
         set((state) => ({ addresses: state.addresses.map((address) => (address.id === addressId ? updatedAddress : address)), deliveryTimeLabel: state.selectedAddressId === addressId ? formatEtaFromAddress(updatedAddress) : state.deliveryTimeLabel, reviewReady: false }));
         return updatedAddress;
       },
@@ -378,8 +588,33 @@ export const useDeliveryStore = create<DeliveryStoreState>()(
         set((state) => ({ addresses: state.addresses.map((address) => ({ ...address, isDefault: address.customerId === currentCustomerId ? address.id === addressId : address.isDefault })), accounts: state.accounts.map((account) => account.id === currentCustomerId ? { ...account, defaultAddressId: addressId } : account), selectedAddressId: addressId, deliveryTimeLabel: formatEtaFromAddress(nextDefault), reviewReady: false }));
       },
 
-      deleteAddress: (addressId) => {
+      deleteAddress: async (addressId) => {
         const customerId = get().currentCustomerId; if (!customerId) return { ok: false, message: 'Cần đăng nhập.' };
+        try {
+          const dbId = parseInt(addressId);
+          if (!isNaN(dbId)) {
+            const res = await deliveryApi.deleteAddress(dbId);
+            if (res.data.ok) {
+              const nextAddresses = get().addresses.filter((address) => address.id !== addressId);
+              const nextDefault = nextAddresses.find((address) => address.customerId === customerId && address.isDefault) ?? nextAddresses.find((address) => address.customerId === customerId) ?? null;
+              set((state) => ({
+                addresses: nextAddresses.map((address) => ({ ...address, isDefault: address.customerId === customerId ? address.id === nextDefault?.id : address.isDefault })),
+                accounts: state.accounts.map((account) => account.id === customerId ? { ...account, defaultAddressId: nextDefault?.id } : account),
+                selectedAddressId: state.selectedAddressId === addressId ? nextDefault?.id ?? null : state.selectedAddressId,
+                deliveryTimeLabel: state.selectedAddressId === addressId ? formatEtaFromAddress(nextDefault) : state.deliveryTimeLabel,
+                reviewReady: false
+              }));
+              return { ok: true, message: 'Đã xóa địa chỉ thành công.' };
+            }
+          }
+        } catch (error: any) {
+          console.warn("⚠️ API deleteAddress fail, running fallback:", error);
+          if (error.response?.data?.message) {
+            return { ok: false, message: error.response.data.message };
+          }
+        }
+
+        // Local Fallback
         const target = get().addresses.find((address) => address.id === addressId && address.customerId === customerId); if (!target) return { ok: false, message: 'Không tìm thấy địa chỉ.' };
         if (get().orders.some((order) => order.customerId === customerId && order.addressId === addressId && ['placed', 'confirmed', 'preparing', 'delivering'].includes(order.status))) return { ok: false, message: 'Địa chỉ đang có đơn active.' };
         const nextAddresses = get().addresses.filter((address) => address.id !== addressId);
@@ -391,16 +626,72 @@ export const useDeliveryStore = create<DeliveryStoreState>()(
       checkout: async () => {
         const nextOrder = createOrderFromCart(get());
         if (!nextOrder) return null;
+        
         try {
+          const currentUser = get().accounts.find(a => a.id === get().currentCustomerId);
           const summary = calculateCartSummary(get().cartItems, get().appliedCouponCode);
-          await axiosClient.post('/order/create', {
-            customerID: parseInt(get().currentCustomerId || '0') || null,
-            addressID: parseInt(get().selectedAddressId || '0') || null,
-            orderType: 'delivery', total: summary.total,
-            paymentMethod: get().selectedPaymentMethod, note: get().deliveryInstructions,
-            items: get().cartItems.map((item) => ({ dishID: parseInt(item.menuItemId) || 1, quantity: item.quantity, unitPrice: item.unitPrice }))
-          });
-        } catch (error) { console.warn("⚠️ API Order fail, running fallback."); }
+          
+          const payload = {
+            customerPhone: currentUser?.contactNumber || '',
+            customerName: currentUser?.fullName || '',
+            note: get().deliveryInstructions || '',
+            shippingFee: summary.deliveryCharge,
+            items: get().cartItems.map((item) => ({
+              dishID: parseInt(item.menuItemId.replace('dm-', '')) || 0,
+              quantity: item.quantity
+            }))
+          };
+          
+          const res = await deliveryApi.createOrder(payload);
+          if (res.data.ok && res.data.order) {
+            const dbOrder = res.data.order;
+            const placedAt = dbOrder.createdAt || new Date().toISOString();
+            const timeline: DeliveryOrderTimelineEvent[] = [
+              { id: `dot-${dbOrder.orderID}-1`, status: 'placed', time: placedAt, actor: 'Customer', note: 'Đơn hàng vừa được tạo.' }
+            ];
+            
+            const realOrder: DeliveryOrder = {
+              id: dbOrder.orderID.toString(),
+              code: dbOrder.orderCode || `ORD-${dbOrder.orderID}`,
+              customerId: get().currentCustomerId || '',
+              addressId: get().selectedAddressId || '',
+              type: 'delivery',
+              status: 'placed',
+              subtotal: dbOrder.subtotal || summary.subtotal,
+              discount: summary.discount,
+              deliveryCharge: summary.deliveryCharge,
+              tax: summary.tax,
+              total: dbOrder.total || summary.total,
+              paymentMethod: get().selectedPaymentMethod,
+              placedAt,
+              estimatedDeliveryTime: '25 - 35 phút',
+              items: get().cartItems.map((item) => ({
+                id: `doi-${item.menuItemId}-${Date.now()}`,
+                menuItemId: item.menuItemId,
+                name: item.name,
+                image: item.image,
+                quantity: item.quantity,
+                unitPrice: item.unitPrice,
+                note: item.note,
+              })),
+              deliveryInstructions: get().deliveryInstructions || undefined,
+              timeline
+            };
+            
+            set((state) => ({ 
+              orders: [realOrder, ...state.orders], 
+              cartItems: [], 
+              appliedCouponCode: null, 
+              deliveryInstructions: '', 
+              reviewReady: false 
+            }));
+            return realOrder;
+          }
+        } catch (error) { 
+          console.warn("⚠️ API Order fail, running fallback:", error); 
+        }
+        
+        // Local Fallback
         set((state) => ({ orders: [nextOrder, ...state.orders], cartItems: [], appliedCouponCode: null, deliveryInstructions: '', reviewReady: false }));
         return nextOrder;
       },
@@ -408,6 +699,81 @@ export const useDeliveryStore = create<DeliveryStoreState>()(
       reorder: (orderId) => {
         const targetOrder = get().orders.find((order) => order.id === orderId); if (!targetOrder) return;
         set({ cartItems: targetOrder.items.map((item) => ({ id: `cart-${item.menuItemId}`, menuItemId: item.menuItemId, name: item.name, image: item.image, quantity: item.quantity, unitPrice: item.unitPrice, note: item.note })), selectedAddressId: targetOrder.addressId, deliveryTimeLabel: formatEtaFromAddress(get().addresses.find((address) => address.id === targetOrder.addressId)), appliedCouponCode: null, deliveryInstructions: targetOrder.deliveryInstructions ?? '', reviewReady: false });
+      },
+
+      trackOrder: async (orderCode, phone) => {
+        try {
+          const res = await deliveryApi.trackOrder(orderCode, phone);
+          if (res.data) {
+            const dbOrder = res.data;
+            const statusMap: Record<string, DeliveryOrderStatus> = {
+              'placed': 'placed',
+              'confirmed': 'confirmed',
+              'preparing': 'preparing',
+              'delivering': 'delivering',
+              'completed': 'completed',
+              'rejected': 'rejected',
+              'Placed': 'placed',
+              'Confirmed': 'confirmed',
+              'Preparing': 'preparing',
+              'Delivering': 'delivering',
+              'Completed': 'completed',
+              'Rejected': 'rejected'
+            };
+            const mappedStatus = statusMap[dbOrder.status] || 'placed';
+            const placedAt = dbOrder.createdAt || new Date().toISOString();
+            
+            const timeline: DeliveryOrderTimelineEvent[] = [
+              { id: `dot-${dbOrder.orderID}-1`, status: 'placed', time: placedAt, actor: 'Customer', note: 'Đơn hàng vừa được tạo.' }
+            ];
+            if (mappedStatus !== 'placed') {
+              timeline.push({ id: `dot-${dbOrder.orderID}-2`, status: mappedStatus, time: new Date().toISOString(), actor: 'System', note: `Trạng thái đơn hàng: ${mappedStatus}` });
+            }
+
+            const stateMenuItems = get().menuItems || [];
+            const items = (dbOrder.items || []).map((item: any) => {
+              const matchedMenuItem = stateMenuItems.find((mi) => mi.id === `dm-${item.dishID}`);
+              return {
+                id: item.orderItemID?.toString() || `doi-${item.dishID}-${Date.now()}`,
+                menuItemId: `dm-${item.dishID}`,
+                name: item.dishName || 'Món ăn',
+                image: matchedMenuItem?.image || item.imagePath || '/images/placeholder.png',
+                quantity: item.quantity,
+                unitPrice: item.unitPrice
+              };
+            });
+
+            const realOrder: DeliveryOrder = {
+              id: dbOrder.orderID.toString(),
+              code: dbOrder.orderCode || orderCode,
+              customerId: dbOrder.customerPhone || '',
+              addressId: dbOrder.addressID?.toString() || '',
+              type: 'delivery',
+              status: mappedStatus,
+              subtotal: dbOrder.subtotal,
+              discount: dbOrder.promotionDiscount || 0,
+              deliveryCharge: dbOrder.shippingFee || 0,
+              tax: dbOrder.vatAmount || 0,
+              total: dbOrder.total,
+              paymentMethod: (dbOrder.paymentMethod?.toLowerCase() === 'cash' ? 'cash' : 'card') as DeliveryPaymentMethod,
+              placedAt,
+              estimatedDeliveryTime: '25 - 35 phút',
+              items,
+              deliveryInstructions: dbOrder.note || undefined,
+              timeline
+            };
+            
+            set((state) => {
+              const filtered = state.orders.filter(o => o.code !== realOrder.code && o.id !== realOrder.id);
+              return { orders: [realOrder, ...filtered] };
+            });
+            
+            return realOrder;
+          }
+        } catch (error) {
+          console.warn("⚠️ API trackOrder fail:", error);
+        }
+        return null;
       },
     }),
     {
@@ -432,8 +798,7 @@ export const useDeliveryStore = create<DeliveryStoreState>()(
   ),
 );
 
-// ... (Giữ nguyên toàn bộ các hàm selector public ở cuối file: getDeliveryCurrentUser, getDeliveryUserAddresses, vv.)
-// Các biến cache cho các hàm selector ở dưới
+// Selecctor Helpers
 let cachedUserAddressesResult: any[] = [];
 let cachedUserAddressesInput: any = null;
 const emptyArray: any[] = [];
@@ -453,15 +818,14 @@ export function getDeliveryCurrentUser(state: DeliveryStoreState) { return state
 export function getDeliveryUserAddresses(state: DeliveryStoreState) { if (!state.currentCustomerId) return cachedUserAddressesResult.length === 0 ? cachedUserAddressesResult : emptyArray; if (cachedUserAddressesInput?.currentCustomerId === state.currentCustomerId && cachedUserAddressesInput.addresses === state.addresses) { return cachedUserAddressesResult; } cachedUserAddressesInput = { currentCustomerId: state.currentCustomerId, addresses: state.addresses }; cachedUserAddressesResult = state.addresses.filter((address) => address.customerId === state.currentCustomerId); return cachedUserAddressesResult; }
 export function getDeliverySelectedAddress(state: DeliveryStoreState) { if (!state.selectedAddressId) return null; return state.addresses.find((address) => address.id === state.selectedAddressId) ?? null; }
 export function getDeliveryFavoriteIds(state: DeliveryStoreState) { if (!state.currentCustomerId) return emptyFavoriteIdSet; if (cachedFavoriteIdsInput?.currentCustomerId === state.currentCustomerId && cachedFavoriteIdsInput.favorites === state.favorites) { return cachedFavoriteIdsResult; } cachedFavoriteIdsInput = { currentCustomerId: state.currentCustomerId, favorites: state.favorites }; cachedFavoriteIdsResult = new Set(state.favorites.filter((favorite) => favorite.customerId === state.currentCustomerId).map((favorite) => favorite.menuItemId)); return cachedFavoriteIdsResult; }
-export function getDeliveryFavoriteMenuItems(state: DeliveryStoreState) { if (cachedFavoriteMenuItemsInput?.currentCustomerId === state.currentCustomerId && cachedFavoriteMenuItemsInput.favorites === state.favorites) { return cachedFavoriteMenuItemsResult; } const favoriteIds = getDeliveryFavoriteIds(state); cachedFavoriteMenuItemsInput = { currentCustomerId: state.currentCustomerId, favorites: state.favorites }; cachedFavoriteMenuItemsResult = deliveryMenuItems.filter((item) => favoriteIds.has(item.id)); return cachedFavoriteMenuItemsResult; }
+export function getDeliveryFavoriteMenuItems(state: DeliveryStoreState) { if (cachedFavoriteMenuItemsInput?.currentCustomerId === state.currentCustomerId && cachedFavoriteMenuItemsInput.favorites === state.favorites && cachedFavoriteMenuItemsInput.menuItems === state.menuItems) { return cachedFavoriteMenuItemsResult; } const favoriteIds = getDeliveryFavoriteIds(state); cachedFavoriteMenuItemsInput = { currentCustomerId: state.currentCustomerId, favorites: state.favorites, menuItems: state.menuItems }; cachedFavoriteMenuItemsResult = state.menuItems.filter((item) => favoriteIds.has(item.id)); return cachedFavoriteMenuItemsResult; }
 export function getDeliveryCartSummary(state: DeliveryStoreState) { if (cachedCartSummaryInput?.cartItems === state.cartItems && cachedCartSummaryInput.appliedCouponCode === state.appliedCouponCode && cachedCartSummaryResult) { return cachedCartSummaryResult; } cachedCartSummaryInput = { cartItems: state.cartItems, appliedCouponCode: state.appliedCouponCode }; cachedCartSummaryResult = calculateCartSummary(state.cartItems, state.appliedCouponCode); return cachedCartSummaryResult; }
 export function getDeliveryCurrentOrders(state: DeliveryStoreState) { if (!state.currentCustomerId) return cachedCurrentOrdersResult.length === 0 ? cachedCurrentOrdersResult : emptyArray; if (cachedCurrentOrdersInput?.currentCustomerId === state.currentCustomerId && cachedCurrentOrdersInput.orders === state.orders) { return cachedCurrentOrdersResult; } cachedCurrentOrdersInput = { currentCustomerId: state.currentCustomerId, orders: state.orders }; cachedCurrentOrdersResult = state.orders.filter((order) => order.customerId === state.currentCustomerId); return cachedCurrentOrdersResult; }
 export function getDeliveryLatestOrder(state: DeliveryStoreState) { const orders = getDeliveryCurrentOrders(state); return orders[0] ?? null; }
 export function getDeliveryUserCards(state: DeliveryStoreState) { if (!state.currentCustomerId) return cachedUserCardsResult.length === 0 ? cachedUserCardsResult : emptyArray; if (cachedUserCardsInput?.currentCustomerId === state.currentCustomerId && cachedUserCardsInput.savedCards === state.savedCards) { return cachedUserCardsResult; } cachedUserCardsInput = { currentCustomerId: state.currentCustomerId, savedCards: state.savedCards }; cachedUserCardsResult = state.savedCards.filter((card) => card.customerId === state.currentCustomerId); return cachedUserCardsResult; }
 export function getDeliveryOrderByCode(state: DeliveryStoreState, orderCode: string | undefined) { if (!orderCode) return null; return state.orders.find((order) => order.code.toLowerCase() === orderCode.toLowerCase()) ?? null; }
 export function getDeliveryOrderAddress(state: DeliveryStoreState, orderCode: string | undefined) { const order = getDeliveryOrderByCode(state, orderCode); if (!order) return null; return state.addresses.find((address) => address.id === order.addressId) ?? null; }
-export function getDeliveryMenuItemById(menuItemId: string) { return deliveryMenuItems.find((item) => item.id === menuItemId) ?? null; }
+export function getDeliveryMenuItemById(menuItemId: string) { return useDeliveryStore.getState().menuItems.find((item) => item.id === menuItemId) ?? null; }
 export function getAvailableCoupons() { return deliveryCoupons.filter((coupon) => coupon.active); }
 function normalizePhone(value: string) { return value.replace(/\D/g, ''); }
-export function getDeliveryPublicOrderLookup(state: DeliveryStoreState, orderCode: string | undefined, contactNumber: string) { if (!orderCode) return null; const order = getDeliveryOrderByCode(state, orderCode); if (!order) return null; const owner = state.accounts.find((account) => account.id === order.customerId); if (!owner) return null; return normalizePhone(owner.contactNumber) === normalizePhone(contactNumber) ? order : null; }
-
+export function getDeliveryPublicOrderLookup(state: DeliveryStoreState, orderCode: string | undefined, contactNumber: string) { if (!orderCode) return null; const order = getDeliveryOrderByCode(state, orderCode); if (!order) return null; const owner = state.accounts.find((account) => account.id === order.customerId); if (owner) { return normalizePhone(owner.contactNumber) === normalizePhone(contactNumber) ? order : null; } return normalizePhone(order.customerId) === normalizePhone(contactNumber) ? order : null; }

@@ -76,7 +76,11 @@ builder.Services.AddScoped<OperationsCatalogService>();
 
 builder.AddServiceDefaults();
 builder.Services.AddProblemDetails();
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles;
+    });
 builder.Services.AddSwaggerGen();
 builder.Services.AddOpenApi();
 
@@ -100,13 +104,16 @@ app.MapControllers();
 using (var scope = app.Services.CreateScope())
 {
     var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    var hasher = scope.ServiceProvider.GetRequiredService<PasswordHasherService>();
     try
     {
         context.Database.Migrate();
+        DbSeeder.Seed(context, hasher);
+        Console.WriteLine("[Database] Seeded default data successfully.");
     }
     catch (Exception ex)
     {
-        Console.WriteLine($"[Database Migration Error] {ex.Message}");
+        Console.WriteLine($"[Database Migration/Seeding Error] {ex.Message}");
     }
 }
 

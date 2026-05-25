@@ -19,21 +19,28 @@ export function DeliveryTrackOrderLookupPage() {
   const [orderCode, setOrderCode] = useState('');
   const [contactNumber, setContactNumber] = useState('');
   const [message, setMessage] = useState('');
+  const trackOrder = useDeliveryStore((state) => state.trackOrder);
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!orderCode.trim() || !contactNumber.trim()) {
       setMessage('Mi phải nhập cả mã đơn và số điện thoại.');
       return;
     }
 
-    const order = getDeliveryPublicOrderLookup(useDeliveryStore.getState(), orderCode.trim(), contactNumber.trim());
-    if (!order) {
+    const order = await trackOrder(orderCode.trim(), contactNumber.trim());
+    if (order) {
+      navigate(`/delivery/order/tracking/${order.code}`);
+      return;
+    }
+
+    const localOrder = getDeliveryPublicOrderLookup(useDeliveryStore.getState(), orderCode.trim(), contactNumber.trim());
+    if (!localOrder) {
       setMessage('Không tìm thấy đơn phù hợp. Hãy kiểm tra lại mã đơn hoặc số điện thoại.');
       return;
     }
 
-    navigate(`/delivery/order/tracking/${order.code}`);
+    navigate(`/delivery/order/tracking/${localOrder.code}`);
   };
 
   return (

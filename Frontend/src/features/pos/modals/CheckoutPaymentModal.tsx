@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { CheckoutPaymentPayload, PaymentMethod, StoreOrder } from '../../../types';
 import axiosClient from '../../../api/axiosClient';
 
@@ -20,51 +20,51 @@ type MethodMeta = {
 const paymentMethods: MethodMeta[] = [
   {
     value: 'cash',
-    label: 'Tiá»n máº·t',
+    label: 'Tiền mặt',
     color: '#16A34A',
-    description: 'Nháº­p sá»‘ tiá»n khÃ¡ch Ä‘Æ°a vÃ  há»‡ thá»‘ng tá»± tÃ­nh tiá»n thá»«a.',
+    description: 'Nhập số tiền khách đưa và hệ thống tự tính tiền thừa.',
   },
   {
     value: 'viettelpay',
     label: 'ViettelPay',
     color: '#1D4ED8',
-    description: 'XÃ¡c nháº­n thanh toÃ¡n qua vÃ­ ViettelPay hoáº·c quÃ©t QR ná»™i bá»™.',
-    referenceLabel: 'MÃ£ giao dá»‹ch ViettelPay',
+    description: 'Xác nhận thanh toán qua ví ViettelPay hoặc quét QR nội bộ.',
+    referenceLabel: 'Mã giao dịch ViettelPay',
   },
   {
     value: 'zalopay',
     label: 'ZaloPay',
     color: '#0284C7',
-    description: 'Ghi nháº­n thanh toÃ¡n ZaloPay vÃ  Ä‘á»‘i soÃ¡t theo mÃ£ tham chiáº¿u.',
-    referenceLabel: 'MÃ£ giao dá»‹ch ZaloPay',
+    description: 'Ghi nhận thanh toán ZaloPay và đối soát theo mã tham chiếu.',
+    referenceLabel: 'Mã giao dịch ZaloPay',
   },
   {
     value: 'momo',
     label: 'MoMo',
     color: '#DB2777',
-    description: 'DÃ¹ng cho thanh toÃ¡n vÃ­ MoMo hoáº·c QR tÄ©nh táº¡i quáº§y.',
-    referenceLabel: 'MÃ£ giao dá»‹ch MoMo',
+    description: 'Dùng cho thanh toán ví MoMo hoặc QR tĩnh tại quầy.',
+    referenceLabel: 'Mã giao dịch MoMo',
   },
   {
     value: 'atm',
     label: 'ATM',
     color: '#0F766E',
-    description: 'KhÃ¡ch thanh toÃ¡n báº±ng tháº» ATM ná»™i Ä‘á»‹a qua mÃ¡y POS.',
-    referenceLabel: 'MÃ£ mÃ¡y POS / ATM slip',
+    description: 'Khách thanh toán bằng thẻ ATM nội địa qua máy POS.',
+    referenceLabel: 'Mã máy POS / ATM slip',
   },
   {
     value: 'visa',
     label: 'VISA',
     color: '#7C3AED',
-    description: 'Thanh toÃ¡n tháº» VISA, cÃ³ thá»ƒ lÆ°u 4 sá»‘ cuá»‘i Ä‘á»ƒ Ä‘á»‘i soÃ¡t.',
-    referenceLabel: '4 sá»‘ cuá»‘i tháº» / slip VISA',
+    description: 'Thanh toán thẻ VISA, có thể lưu 4 số cuối để đối soát.',
+    referenceLabel: '4 số cuối thẻ / slip VISA',
   },
   {
     value: 'master',
     label: 'MASTER',
     color: '#C2410C',
-    description: 'Thanh toÃ¡n tháº» MasterCard, dÃ¹ng khi quáº¹t tháº» táº¡i quáº§y.',
-    referenceLabel: '4 sá»‘ cuá»‘i tháº» / slip Master',
+    description: 'Thanh toán thẻ MasterCard, dùng khi quẹt thẻ tại quầy.',
+    referenceLabel: '4 số cuối thẻ / slip Master',
   },
 ];
 
@@ -75,7 +75,7 @@ const otherMethods = paymentMethods.filter(
 const formatter = new Intl.NumberFormat('vi-VN');
 
 function formatCurrency(value: number) {
-  return `${formatter.format(Math.max(0, Math.round(value)))}Ä‘`;
+  return `${formatter.format(Math.max(0, Math.round(value)))}đ`;
 }
 
 function parseAmount(rawValue: string) {
@@ -229,15 +229,15 @@ export function CheckoutPaymentModal({
       <div style={modalStyle}>
         <div style={headerStyle}>
           <div>
-            <div style={headerTagStyle}>VNL FastFood â€¢ Thanh toÃ¡n táº¡i quáº§y</div>
-            <h2 style={headerTitleStyle}>Xá»­ lÃ½ thanh toÃ¡n Ä‘Æ¡n {order.code}</h2>
+            <div style={headerTagStyle}>VNL FastFood • Thanh toán tại quầy</div>
+            <h2 style={headerTitleStyle}>Xử lý thanh toán đơn {order.code}</h2>
             <p style={headerSubtitleStyle}>
-              HoÃ n táº¥t Ä‘Æ¡n hiá»‡n táº¡i, kiá»ƒm tra sá»‘ pháº£i thu vÃ  xÃ¡c nháº­n thanh toÃ¡n trÆ°á»›c khi táº¡o Ä‘Æ¡n má»›i.
+              Hoàn tất đơn hiện tại, kiểm tra số phải thu và xác nhận thanh toán trước khi tạo đơn mới.
             </p>
           </div>
 
           <button type="button" onClick={onClose} style={closeButtonStyle}>
-            Ã—
+            ×
           </button>
         </div>
 
@@ -245,10 +245,10 @@ export function CheckoutPaymentModal({
           <section style={leftColumnStyle}>
             <div style={cardStyle}>
               <div style={leftTopMetaStyle}>
-                <div style={summaryBadgeStyle}>MÃ³n: {order.items.length}</div>
-                <div style={summaryBadgeStyle}>Loáº¡i Ä‘Æ¡n: {order.type === 'in-store' ? 'Táº¡i quáº§y' : order.type}</div>
+                <div style={summaryBadgeStyle}>Món: {order.items.length}</div>
+                <div style={summaryBadgeStyle}>Loại đơn: {order.type === 'in-store' ? 'Tại quầy' : order.type}</div>
                 {order.customerName ? <div style={summaryBadgeStyle}>KH: {order.customerName}</div> : null}
-                {order.customerPhone ? <div style={summaryBadgeStyle}>SÄT: {order.customerPhone}</div> : null}
+                {order.customerPhone ? <div style={summaryBadgeStyle}>SĐT: {order.customerPhone}</div> : null}
               </div>
 
               <div style={orderListStyle}>
@@ -257,7 +257,7 @@ export function CheckoutPaymentModal({
                     <div>
                       <div style={itemNameStyle}>{item.name}</div>
                       <div style={itemMetaStyle}>
-                        SL {item.quantity} â€¢ {formatCurrency(item.unitPrice)} / mÃ³n
+                        SL {item.quantity} • {formatCurrency(item.unitPrice)} / món
                       </div>
                     </div>
                     <div style={itemPriceStyle}>
@@ -269,7 +269,7 @@ export function CheckoutPaymentModal({
             </div>
 
             <div style={cardStyle}>
-              <div style={sectionTitleStyle}>ThÃ´ng tin phÆ°Æ¡ng thá»©c thanh toÃ¡n</div>
+              <div style={sectionTitleStyle}>Thông tin phương thức thanh toán</div>
               <div
                 style={{
                   ...methodHighlightStyle,
@@ -304,14 +304,14 @@ export function CheckoutPaymentModal({
               {selectedMethod === 'cash' ? (
                 <div style={{ display: 'grid', gap: 12 }}>
                   <div style={cashHintStyle}>
-                    DÃ¹ng cÃ¡c nÃºt má»‡nh giÃ¡ nhanh hoáº·c bÃ n phÃ­m sá»‘ Ä‘á»ƒ nháº­p tiá»n khÃ¡ch Ä‘Æ°a.
+                    Dùng các nút mệnh giá nhanh hoặc bàn phím số để nhập tiền khách đưa.
                   </div>
                   <div style={paymentStatusBoxStyle}>
-                    <span>KhÃ¡ch Ä‘Æ°a</span>
+                    <span>Khách đưa</span>
                     <strong>{formatCurrency(amountReceived)}</strong>
                   </div>
                   <div style={paymentStatusBoxStyle}>
-                    <span>Tiá»n thá»«a</span>
+                    <span>Tiền thừa</span>
                     <strong style={{ color: '#16A34A' }}>{formatCurrency(changeAmount)}</strong>
                   </div>
                 </div>
@@ -319,9 +319,9 @@ export function CheckoutPaymentModal({
                 <div style={{ display: 'grid', gap: 14 }}>
                   {qrUrl && (
                     <div style={{ textAlign: 'center', margin: '10px 0' }}>
-                      <p style={{ fontWeight: 'bold', marginBottom: '8px' }}>QuÃ©t mÃ£ Ä‘á»ƒ thanh toÃ¡n</p>
+                      <p style={{ fontWeight: 'bold', marginBottom: '8px' }}>Quét mã để thanh toán</p>
                       {isLoadingQr ? (
-                        <div style={{ padding: '20px', background: '#F8FAFC', borderRadius: '14px', border: '1px dashed #CBD5E1' }}>Äang táº¡o mÃ£ QR...</div>
+                        <div style={{ padding: '20px', background: '#F8FAFC', borderRadius: '14px', border: '1px dashed #CBD5E1' }}>Đang tạo mã QR...</div>
                       ) : (
                         <img src={qrUrl} alt="QR Code" style={{ width: '200px', height: '200px', objectFit: 'contain', border: '1px solid #CBD5E1', borderRadius: '14px', padding: '10px', background: 'white' }} />
                       )}
@@ -333,17 +333,17 @@ export function CheckoutPaymentModal({
                     <input
                       value={referenceCode}
                       onChange={(event) => setReferenceCode(event.target.value)}
-                      placeholder={`Nháº­p ${activeMethodMeta.referenceLabel?.toLowerCase()}`}
+                      placeholder={`Nhập ${activeMethodMeta.referenceLabel?.toLowerCase()}`}
                       style={inputStyle}
                     />
                   </div>
 
                   <div>
-                    <label style={fieldLabelStyle}>Ghi chÃº thu ngÃ¢n</label>
+                    <label style={fieldLabelStyle}>Ghi chú thu ngân</label>
                     <textarea
                       value={paymentNote}
                       onChange={(event) => setPaymentNote(event.target.value)}
-                      placeholder="VÃ­ dá»¥: khÃ¡ch Ä‘Ã£ quÃ©t QR táº¡i quáº§y, Ä‘Ã£ nháº­n thÃ´ng bÃ¡o thÃ nh cÃ´ng"
+                      placeholder="Ví dụ: khách đã quét QR tại quầy, đã nhận thông báo thành công"
                       style={textareaStyle}
                     />
                   </div>
@@ -353,12 +353,12 @@ export function CheckoutPaymentModal({
           </section>
 
           <section style={cardStyle}>
-            <div style={sectionTitleStyle}>Chi tiáº¿t thanh toÃ¡n</div>
+            <div style={sectionTitleStyle}>Chi tiết thanh toán</div>
             <div style={summaryGridStyle}>
-              <SummaryRow label="Tá»•ng táº¡m tÃ­nh" value={subtotal} />
-              <SummaryRow label="Khuyáº¿n máº¡i" value={discount} accent="discount" />
-              <SummaryRow label="PhÃ­ giao hÃ ng" value={shipping} />
-              <SummaryRow label="TrÆ°á»›c thuáº¿" value={beforeTax} />
+              <SummaryRow label="Tổng tạm tính" value={subtotal} />
+              <SummaryRow label="Khuyến mại" value={discount} accent="discount" />
+              <SummaryRow label="Phí giao hàng" value={shipping} />
+              <SummaryRow label="Trước thuế" value={beforeTax} />
             </div>
 
             <label style={vatToggleStyle}>
@@ -367,27 +367,27 @@ export function CheckoutPaymentModal({
                 checked={vatEnabled}
                 onChange={(event) => setVatEnabled(event.target.checked)}
               />
-              <span>Thuáº¿ GTGT 10%</span>
+              <span>Thuế GTGT 10%</span>
               <strong>{formatCurrency(vatAmount)}</strong>
             </label>
 
             <div style={summaryStrongCardStyle}>
-              <SummaryLine label="CÃ²n pháº£i thu" value={amountDue} highlight />
-              <SummaryLine label="KhÃ¡ch Ä‘Æ°a" value={amountReceived} />
-              <SummaryLine label="Tráº£ láº¡i khÃ¡ch" value={changeAmount} positive />
+              <SummaryLine label="Còn phải thu" value={amountDue} highlight />
+              <SummaryLine label="Khách đưa" value={amountReceived} />
+              <SummaryLine label="Trả lại khách" value={changeAmount} positive />
             </div>
 
             {remainingAmount > 0 ? (
               <div style={warningStyle}>
-                CÃ²n thiáº¿u {formatCurrency(remainingAmount)} Ä‘á»ƒ hoÃ n táº¥t thanh toÃ¡n.
+                Còn thiếu {formatCurrency(remainingAmount)} để hoàn tất thanh toán.
               </div>
             ) : (
               <div style={readyStyle}>
-                Sáºµn sÃ ng xÃ¡c nháº­n thanh toÃ¡n cho {order.code}.
+                Sẵn sàng xác nhận thanh toán cho {order.code}.
               </div>
             )}
 
-            <div style={sectionTitleStyle}>Má»‡nh giÃ¡ nhanh</div>
+            <div style={sectionTitleStyle}>Mệnh giá nhanh</div>
             <div style={quickAmountGridStyle}>
               {quickAmounts.map((amount) => (
                 <button
@@ -413,7 +413,7 @@ export function CheckoutPaymentModal({
                   checked={printReceipt}
                   onChange={() => setPrintReceipt(true)}
                 />
-                <span>In hÃ³a Ä‘Æ¡n</span>
+                <span>In hóa đơn</span>
               </label>
               <label style={radioOptionStyle}>
                 <input
@@ -421,14 +421,14 @@ export function CheckoutPaymentModal({
                   checked={!printReceipt}
                   onChange={() => setPrintReceipt(false)}
                 />
-                <span>KhÃ´ng in</span>
+                <span>Không in</span>
               </label>
             </div>
           </section>
 
           <section style={rightColumnStyle}>
             <div style={cardStyle}>
-              <div style={sectionTitleStyle}>BÃ n phÃ­m thanh toÃ¡n</div>
+              <div style={sectionTitleStyle}>Bàn phím thanh toán</div>
               <input
                 value={selectedMethod === 'cash' ? formatInputValue(cashInput) : formatInputValue(String(amountDue))}
                 onChange={(event) => {
@@ -436,7 +436,7 @@ export function CheckoutPaymentModal({
                   setCashInput(event.target.value.replace(/\D/g, ''));
                 }}
                 readOnly={selectedMethod !== 'cash'}
-                placeholder="Nháº­p tiá»n khÃ¡ch Ä‘Æ°a"
+                placeholder="Nhập tiền khách đưa"
                 style={{
                   ...paymentInputStyle,
                   opacity: selectedMethod === 'cash' ? 1 : 0.72,
@@ -467,7 +467,7 @@ export function CheckoutPaymentModal({
 
             <div style={methodButtonsCardStyle}>
               <button type="button" onClick={onClose} style={backButtonStyle}>
-                â€¹ Quay láº¡i
+                ‹ Quay lại
               </button>
 
               <div style={{ position: 'relative' }}>
@@ -479,7 +479,7 @@ export function CheckoutPaymentModal({
                     background: showOtherMethods ? '#111827' : '#0F172A',
                   }}
                 >
-                  KhÃ¡c â–¾
+                  Khác ▾
                 </button>
 
                 {showOtherMethods ? (
@@ -549,7 +549,7 @@ export function CheckoutPaymentModal({
                 cursor: submitDisabled ? 'not-allowed' : 'pointer',
               }}
             >
-              XÃ¡c nháº­n thanh toÃ¡n {activeMethodMeta.label}
+              Xác nhận thanh toán {activeMethodMeta.label}
             </button>
           </section>
         </div>
