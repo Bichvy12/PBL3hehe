@@ -2,7 +2,8 @@
  * usePosApi — hook trung tâm cho trang POS (Giai đoạn 2: API thật)
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect } from 'react';
+import { create } from 'zustand';
 import { getStaffSession } from '../features/store-manager/session';
 import {
   customerApi,
@@ -18,6 +19,7 @@ import {
 } from './posApi';
 
 export type { ApiCustomer, ApiPromotion } from './posApi';
+import axiosClient from '../api/axiosClient';
 
 import type { ProductBadge, ProductCategory } from '../types';
 
@@ -78,17 +80,47 @@ export type PosPromotion = {
   minSubtotal: number;
 };
 
-const categoryMap: Record<string, ProductCategory> = {
-  Burger: 'burger',
-  'Gà rán': 'fried-chicken',
-  'Khoai tây': 'fries',
-  Combo: 'combo',
-  'Đồ uống': 'drink',
-  'Ð? u?ng': 'drink',
-  Cafe: 'coffee',
-  'Tráng miệng': 'dessert',
-  'Bữa sáng': 'breakfast',
-};
+interface SharedPosState {
+  initialized: boolean;
+  shift: ApiShift | null;
+  order: PosOrder | null;
+  products: PosProduct[];
+  promotions: PosPromotion[];
+  categories: { categoryID: number; categoryName: string }[];
+  loading: boolean;
+  error: string | null;
+  setInitialized: (val: boolean) => void;
+  setShift: (val: ApiShift | null | ((prev: ApiShift | null) => ApiShift | null)) => void;
+  setOrder: (val: PosOrder | null | ((prev: PosOrder | null) => PosOrder | null)) => void;
+  setProducts: (val: PosProduct[]) => void;
+  setPromotions: (val: PosPromotion[]) => void;
+  setCategories: (val: { categoryID: number; categoryName: string }[]) => void;
+  setLoading: (val: boolean) => void;
+  setError: (val: string | null) => void;
+}
+
+const useSharedPosStore = create<SharedPosState>((set) => ({
+  initialized: false,
+  shift: null,
+  order: null,
+  products: [],
+  promotions: [],
+  categories: [],
+  loading: true,
+  error: null,
+  setInitialized: (initialized) => set({ initialized }),
+  setShift: (shift) => set((state) => ({
+    shift: typeof shift === 'function' ? shift(state.shift) : shift
+  })),
+  setOrder: (order) => set((state) => ({
+    order: typeof order === 'function' ? order(state.order) : order
+  })),
+  setProducts: (products) => set({ products }),
+  setPromotions: (promotions) => set({ promotions }),
+  setCategories: (categories) => set({ categories }),
+  setLoading: (loading) => set({ loading }),
+  setError: (error) => set({ error }),
+}));
 
 function mapDish(d: ApiDish): PosProduct {
   return {
@@ -96,7 +128,7 @@ function mapDish(d: ApiDish): PosProduct {
     name: d.dishName,
     price: d.price,
     description: d.description ?? '',
-    category: categoryMap[d.categoryName] ?? 'burger',
+    category: d.categoryName || '',
     image: d.imageUrl || '/placeholder.png',
   };
 }
@@ -151,16 +183,20 @@ function mapPromotion(p: ApiPromotion): PosPromotion {
 }
 
 export function usePosApi() {
-  const [shift, setShift] = useState<ApiShift | null>(null);
-  const [order, setOrder] = useState<PosOrder | null>(null);
-  const [products, setProducts] = useState<PosProduct[]>([]);
-  const [promotions, setPromotions] = useState<PosPromotion[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const {
+    initialized, setInitialized,
+    shift, setShift,
+    order, setOrder,
+    products, setProducts,
+    promotions, setPromotions,
+    categories, setCategories,
+    loading, setLoading,
+    error, setError
+  } = useSharedPosStore();
 
   const applyOrder = useCallback((apiOrder: ApiOrder | null) => {
     setOrder(apiOrder ? mapOrder(apiOrder) : null);
-  }, []);
+  }, [setOrder]);
 
   const refreshOrder = useCallback(async () => {
     const active = await orderApi.getActive();
@@ -182,9 +218,10 @@ export function usePosApi() {
       return mapped;
     }
     return null;
-  }, []);
+  }, [setOrder]);
 
   useEffect(() => {
+    if (initialized) return;
     const init = async () => {
       setLoading(true);
       setError(null);
@@ -195,18 +232,29 @@ export function usePosApi() {
           return;
         }
 
-        const [activeShift, dishes, promos] = await Promise.all([
+        const [activeShift, dishes, promos, cats] = await Promise.all([
           shiftApi.getActive(),
           dishApi.getAll(),
           promotionApi.getActive(),
+          dishApi.getCategories(),
         ]);
 
         setShift(activeShift ?? null);
         setProducts(dishes.map(mapDish));
         setPromotions(promos.map(mapPromotion));
+        setCategories(Array.isArray(cats) ? cats : []);
+        setInitialized(true);
 
         if (activeShift?.status === 'open') {
-          await ensurePendingOrder();
+          const active = await orderApi.getActive();
+          if (active) {
+            setOrder(mapOrder(active));
+          } else {
+            const created = await orderApi.create();
+            if (created) {
+              setOrder(mapOrder(created));
+            }
+          }
         } else {
           setOrder(null);
         }
@@ -218,7 +266,7 @@ export function usePosApi() {
       }
     };
     init();
-  }, [ensurePendingOrder]);
+  }, [initialized, setShift, setProducts, setPromotions, setCategories, setInitialized, setOrder, setLoading, setError]);
 
   const openShift = useCallback(
     async (payload: { shiftName: string; openingCash: number; cashierPhone?: string }) => {
@@ -371,10 +419,51 @@ export function usePosApi() {
       printReceipt?: boolean;
     }) => {
       if (!order) return null;
-      const result = await orderApi.checkout(Number(order.id), payload);
-      if (!result.success || !result.data) return null;
 
-      const completed = mapOrder(result.data);
+      let completedOrderApi: ApiOrder | null = null;
+
+      // Kiểm tra nếu đơn hàng đã hoàn tất từ trước (ví dụ do khách thanh toán qua điện thoại)
+      try {
+        const activeCheck = await orderApi.getActive();
+        if (activeCheck && activeCheck.orderID === Number(order.id) && activeCheck.status === 'completed') {
+          completedOrderApi = activeCheck;
+        }
+      } catch (e) {
+        console.error('Lỗi khi kiểm tra đơn hàng active:', e);
+      }
+
+      if (!completedOrderApi) {
+        // Thực hiện checkout tiêu chuẩn (bọc try-catch phòng trường hợp ném lỗi 400 do đã thanh toán rồi)
+        try {
+          const result = await orderApi.checkout(Number(order.id), payload);
+          if (result.success && result.data) {
+            completedOrderApi = result.data;
+          }
+        } catch (err) {
+          console.warn('Standard checkout failed (could be already checked out):', err);
+        }
+
+        // Nếu vẫn chưa có thông tin đơn hàng hoàn tất, ta kiểm tra trực tiếp status và gọi lấy chi tiết đầy đủ
+        if (!completedOrderApi) {
+          try {
+            const statusRes = await axiosClient.get(`/Order/${order.id}/status`);
+            if (statusRes.data && statusRes.data.ok && statusRes.data.status === 'completed') {
+              const detailsRes = await axiosClient.get<ApiOrder>(`/Order/${order.id}/details`);
+              if (detailsRes.data) {
+                completedOrderApi = detailsRes.data;
+              }
+            }
+          } catch (e) {
+            console.error('Lỗi khi lấy thông tin chi tiết đơn hàng đã thanh toán:', e);
+          }
+        }
+      }
+
+      if (!completedOrderApi) return null;
+
+      const completed = mapOrder(completedOrderApi);
+      
+      // Tạo đơn hàng mới cho thu ngân tiếp tục bán
       const next = await orderApi.create();
       applyOrder(next);
       return completed;
@@ -391,6 +480,7 @@ export function usePosApi() {
     orders: order ? [order] : [],
     products,
     promotions,
+    categories,
     refreshOrder,
     openShift,
     closeShift,

@@ -1,12 +1,4 @@
-export type ProductCategory =
-  | 'burger'
-  | 'fried-chicken'
-  | 'fries'
-  | 'combo'
-  | 'drink'
-  | 'coffee'
-  | 'dessert'
-  | 'breakfast';
+export type ProductCategory = string;
 
 export type ProductBadge = 'bestseller' | 'new' | 'combo' | null;
 

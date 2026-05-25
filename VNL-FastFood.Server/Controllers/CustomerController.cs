@@ -102,6 +102,7 @@ namespace VNL_FastFood.Server.Controllers
             order.CustomerPointsSnapshot = null;
             order.RedeemedPoints = null;
             order.LoyaltyDiscount = 0;
+            order.VatAmount = 0;
 
             // Tính lại tổng tiền
             order.Total = order.Subtotal + order.VatAmount + order.ShippingFee

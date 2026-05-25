@@ -26,7 +26,12 @@ namespace VNL_FastFood.Server.Services
             var req = _http.HttpContext?.Request;
             if (imagePath.StartsWith("http") || imagePath.StartsWith("/images/")) return imagePath;
             if (req == null) return imagePath;
-            return $"{req.Scheme}://{req.Host}/uploads/{imagePath}";
+
+            var cleanPath = imagePath;
+            if (cleanPath.StartsWith("/uploads/")) cleanPath = cleanPath.Substring(9);
+            else if (cleanPath.StartsWith("uploads/")) cleanPath = cleanPath.Substring(8);
+
+            return $"{req.Scheme}://{req.Host}/uploads/{cleanPath}";
         }
 
         private async Task<string> SaveImageAsync(IFormFile image)
@@ -56,7 +61,7 @@ namespace VNL_FastFood.Server.Services
             if (!allowedExt.Contains(ext))
                 return new ServiceResult { Success = false, Message = "Ch? ch?p nh?n ?nh .jpg .jpeg .png .webp" };
             if (image.Length > 5 * 1024 * 1024)
-                return new ServiceResult { Success = false, Message = "?nh khÙng du?c vu?t qu· 5MB." };
+                return new ServiceResult { Success = false, Message = "?nh kh√¥ng du?c vu?t qu√° 5MB." };
             return null;
         }
 
@@ -85,10 +90,10 @@ namespace VNL_FastFood.Server.Services
         public async Task<ServiceResult> AddDishAsync(CreateDishRequest req)
         {
             if (!await _context.Categories.AnyAsync(c => c.CategoryID == req.CategoryID))
-                return new ServiceResult { Success = false, Message = "CategoryID khÙng h?p l?." };
+                return new ServiceResult { Success = false, Message = "CategoryID kh√¥ng h?p l?." };
 
             if (req.Price <= 0)
-                return new ServiceResult { Success = false, Message = "Gi· ph?i l?n hon 0." };
+                return new ServiceResult { Success = false, Message = "Gi√° ph?i l?n hon 0." };
 
             string imagePath = string.Empty;
             if (req.Image != null)
@@ -110,20 +115,20 @@ namespace VNL_FastFood.Server.Services
             _context.Dishes.Add(newDish);
             await _context.SaveChangesAsync();
 
-            return new ServiceResult { Success = true, Message = $"–„ thÍm mÛn '{req.DishName}' th‡nh cÙng.", Data = newDish };
+            return new ServiceResult { Success = true, Message = $"√ê√£ th√™m m√≥n '{req.DishName}' th√†nh c√¥ng.", Data = newDish };
         }
 
         public async Task<ServiceResult> UpdateDishAsync(int dishId, UpdateDishRequest req)
         {
             var dish = await _context.Dishes.FindAsync(dishId);
             if (dish == null)
-                return new ServiceResult { Success = false, Message = "KhÙng tÏm th?y mÛn an." };
+                return new ServiceResult { Success = false, Message = "Kh√¥ng t√¨m th?y m√≥n an." };
 
             if (!await _context.Categories.AnyAsync(c => c.CategoryID == req.CategoryID))
-                return new ServiceResult { Success = false, Message = "CategoryID khÙng h?p l?." };
+                return new ServiceResult { Success = false, Message = "CategoryID kh√¥ng h?p l?." };
 
             if (req.Price <= 0)
-                return new ServiceResult { Success = false, Message = "Gi· ph?i l?n hon 0." };
+                return new ServiceResult { Success = false, Message = "Gi√° ph?i l?n hon 0." };
 
             if (req.Image != null)
             {
@@ -139,7 +144,7 @@ namespace VNL_FastFood.Server.Services
             dish.CategoryID = req.CategoryID;
             await _context.SaveChangesAsync();
 
-            return new ServiceResult { Success = true, Message = "C?p nh?t mÛn an th‡nh cÙng.", Data = dish };
+            return new ServiceResult { Success = true, Message = "C?p nh?t m√≥n an th√†nh c√¥ng.", Data = dish };
         }
 
         public async Task<ServiceResult> DeleteDishAsync(int dishId)
@@ -147,12 +152,12 @@ namespace VNL_FastFood.Server.Services
             var dish = await _context.Dishes
                 .FirstOrDefaultAsync(d => d.DishID == dishId && d.IsAvailable);
             if (dish == null)
-                return new ServiceResult { Success = false, Message = "KhÙng tÏm th?y mÛn an ho?c d„ b? ?n." };
+                return new ServiceResult { Success = false, Message = "Kh√¥ng t√¨m th?y m√≥n an ho?c d√£ b? ?n." };
 
             dish.IsAvailable = false;
             await _context.SaveChangesAsync();
 
-            return new ServiceResult { Success = true, Message = $"–„ ?n mÛn '{dish.DishName}' kh?i th?c don." };
+            return new ServiceResult { Success = true, Message = $"√ê√£ ?n m√≥n '{dish.DishName}' kh?i th?c don." };
         }
 
         public List<DishDto> SearchDishes(SearchDishRequest req)
@@ -194,3 +199,4 @@ namespace VNL_FastFood.Server.Services
         public List<Category> GetCategories() => _context.Categories.ToList();
     }
 }
+

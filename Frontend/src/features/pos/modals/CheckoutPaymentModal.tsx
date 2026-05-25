@@ -25,52 +25,13 @@ const paymentMethods: MethodMeta[] = [
     description: 'Nhập số tiền khách đưa và hệ thống tự tính tiền thừa.',
   },
   {
-    value: 'viettelpay',
-    label: 'ViettelPay',
-    color: '#1D4ED8',
-    description: 'Xác nhận thanh toán qua ví ViettelPay hoặc quét QR nội bộ.',
-    referenceLabel: 'Mã giao dịch ViettelPay',
-  },
-  {
-    value: 'zalopay',
-    label: 'ZaloPay',
-    color: '#0284C7',
-    description: 'Ghi nhận thanh toán ZaloPay và đối soát theo mã tham chiếu.',
-    referenceLabel: 'Mã giao dịch ZaloPay',
-  },
-  {
-    value: 'momo',
-    label: 'MoMo',
-    color: '#DB2777',
-    description: 'Dùng cho thanh toán ví MoMo hoặc QR tĩnh tại quầy.',
-    referenceLabel: 'Mã giao dịch MoMo',
-  },
-  {
-    value: 'atm',
-    label: 'ATM',
-    color: '#0F766E',
-    description: 'Khách thanh toán bằng thẻ ATM nội địa qua máy POS.',
-    referenceLabel: 'Mã máy POS / ATM slip',
-  },
-  {
-    value: 'visa',
-    label: 'VISA',
-    color: '#7C3AED',
-    description: 'Thanh toán thẻ VISA, có thể lưu 4 số cuối để đối soát.',
-    referenceLabel: '4 số cuối thẻ / slip VISA',
-  },
-  {
-    value: 'master',
-    label: 'MASTER',
-    color: '#C2410C',
-    description: 'Thanh toán thẻ MasterCard, dùng khi quẹt thẻ tại quầy.',
-    referenceLabel: '4 số cuối thẻ / slip Master',
+    value: 'transfer',
+    label: 'Chuyển khoản',
+    color: '#2563EB',
+    description: 'Hệ thống tự động tạo mã QR thanh toán động cho đơn hàng.',
+    referenceLabel: 'Mã giao dịch / Tham chiếu',
   },
 ];
-
-const otherMethods = paymentMethods.filter(
-  (method) => !['cash', 'viettelpay', 'zalopay'].includes(method.value),
-);
 
 const formatter = new Intl.NumberFormat('vi-VN');
 
@@ -112,9 +73,7 @@ export function CheckoutPaymentModal({
   const [printReceipt, setPrintReceipt] = useState(true);
   const [referenceCode, setReferenceCode] = useState('');
   const [paymentNote, setPaymentNote] = useState('');
-  const [showOtherMethods, setShowOtherMethods] = useState(false);
   const [qrUrl, setQrUrl] = useState<string | null>(null);
-  const [isLoadingQr, setIsLoadingQr] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -124,15 +83,14 @@ export function CheckoutPaymentModal({
     setPrintReceipt(true);
     setReferenceCode('');
     setPaymentNote('');
-    setShowOtherMethods(false);
   }, [isOpen, order?.id]);
 
   const subtotal = order?.subtotal ?? 0;
   const discount = order?.discount ?? 0;
   const shipping = order?.shippingFee ?? 0;
   const beforeTax = subtotal - discount + shipping;
-  const vatAmount = vatEnabled ? Math.round(beforeTax * 0.1) : 0;
-  const finalTotal = beforeTax + vatAmount;
+  const vatAmount = 0;
+  const finalTotal = beforeTax;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -145,16 +103,48 @@ export function CheckoutPaymentModal({
 
     setCashInput('');
 
-    if (['viettelpay', 'zalopay', 'momo'].includes(selectedMethod) && order?.code) {
-      setIsLoadingQr(true);
-      axiosClient.get(`/order/generate-qr?amount=${finalTotal}&orderCode=${order.code}`)
-        .then(res => setQrUrl(res.data.qrUrl))
-        .catch(() => setQrUrl(null))
-        .finally(() => setIsLoadingQr(false));
+    if (selectedMethod === 'transfer' && order?.id) {
+      const mockPayUrl = `${window.location.protocol}//${window.location.host}/pay-mock?orderId=${order.id}`;
+      const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(mockPayUrl)}`;
+      setQrUrl(qrCodeUrl);
     } else {
       setQrUrl(null);
     }
-  }, [selectedMethod, finalTotal, isOpen, order?.code]);
+  }, [selectedMethod, finalTotal, isOpen, order?.id]);
+
+  // Polling check trạng thái thanh toán của khách hàng
+  useEffect(() => {
+    if (!isOpen || selectedMethod !== 'transfer' || !order?.id) return;
+
+    let active = true;
+    const interval = setInterval(async () => {
+      try {
+        const res = await axiosClient.get(`/Order/${order.id}/status`);
+        if (res.data && res.data.ok && res.data.status === 'completed' && active) {
+          clearInterval(interval);
+          onComplete({
+            orderId: order.id,
+            paymentMethod: 'transfer',
+            receivedAmount: finalTotal,
+            changeAmount: 0,
+            vatEnabled,
+            vatAmount,
+            finalTotal,
+            printReceipt,
+            referenceCode: 'QR_TRANSFER',
+            paymentNote: paymentNote.trim() || 'Thanh toán chuyển khoản qua mã QR thành công',
+          });
+        }
+      } catch (err) {
+        console.error('Lỗi khi kiểm tra trạng thái thanh toán:', err);
+      }
+    }, 2000);
+
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [isOpen, selectedMethod, order?.id, finalTotal, vatEnabled, vatAmount, printReceipt, paymentNote, onComplete]);
 
   useEffect(() => {
     if (!isOpen || selectedMethod !== 'cash') return;
@@ -204,8 +194,7 @@ export function CheckoutPaymentModal({
   const submitDisabled =
     !order.items.length ||
     amountDue <= 0 ||
-    remainingAmount > 0 ||
-    (selectedMethod !== 'cash' && referenceCode.trim().length === 0);
+    remainingAmount > 0;
 
   const handleComplete = () => {
     if (submitDisabled) return;
@@ -219,7 +208,7 @@ export function CheckoutPaymentModal({
       vatAmount,
       finalTotal,
       printReceipt,
-      referenceCode: referenceCode.trim() || undefined,
+      referenceCode: selectedMethod === 'transfer' ? 'QR_TRANSFER' : undefined,
       paymentNote: paymentNote.trim() || undefined,
     });
   };
@@ -318,32 +307,37 @@ export function CheckoutPaymentModal({
               ) : (
                 <div style={{ display: 'grid', gap: 14 }}>
                   {qrUrl && (
-                    <div style={{ textAlign: 'center', margin: '10px 0' }}>
-                      <p style={{ fontWeight: 'bold', marginBottom: '8px' }}>Quét mã để thanh toán</p>
-                      {isLoadingQr ? (
-                        <div style={{ padding: '20px', background: '#F8FAFC', borderRadius: '14px', border: '1px dashed #CBD5E1' }}>Đang tạo mã QR...</div>
-                      ) : (
-                        <img src={qrUrl} alt="QR Code" style={{ width: '200px', height: '200px', objectFit: 'contain', border: '1px solid #CBD5E1', borderRadius: '14px', padding: '10px', background: 'white' }} />
-                      )}
+                    <div style={{ textAlign: 'center', margin: '10px 0', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                      <p style={{ fontWeight: 'bold', marginBottom: '12px', color: '#1E293B' }}>Quét mã QR để thanh toán</p>
+                      <div style={{ padding: 10, background: '#FFFFFF', borderRadius: 16, border: '1px solid #E2E8F0', display: 'inline-block', boxShadow: '0 4px 12px rgba(15, 23, 42, 0.05)' }}>
+                        <img 
+                          src={qrUrl} 
+                          alt="QR Code" 
+                          style={{ width: '180px', height: '180px', objectFit: 'contain' }} 
+                        />
+                      </div>
+                      <div style={{ marginTop: 12 }}>
+                        <span style={{ fontSize: '0.85rem', color: '#64748B', display: 'block', marginBottom: 4 }}>
+                          ⏳ Đang chờ khách quét mã và ấn "Thanh toán"...
+                        </span>
+                        <a 
+                          href={`${window.location.protocol}//${window.location.host}/pay-mock?orderId=${order.id}`} 
+                          target="_blank" 
+                          rel="noopener noreferrer" 
+                          style={{ color: '#2563EB', textDecoration: 'underline', fontSize: '0.88rem', fontWeight: 'bold' }}
+                        >
+                          [Giả lập] Click vào đây để thanh toán (mở tab điện thoại)
+                        </a>
+                      </div>
                     </div>
                   )}
-
-                  <div>
-                    <label style={fieldLabelStyle}>{activeMethodMeta.referenceLabel}</label>
-                    <input
-                      value={referenceCode}
-                      onChange={(event) => setReferenceCode(event.target.value)}
-                      placeholder={`Nhập ${activeMethodMeta.referenceLabel?.toLowerCase()}`}
-                      style={inputStyle}
-                    />
-                  </div>
 
                   <div>
                     <label style={fieldLabelStyle}>Ghi chú thu ngân</label>
                     <textarea
                       value={paymentNote}
                       onChange={(event) => setPaymentNote(event.target.value)}
-                      placeholder="Ví dụ: khách đã quét QR tại quầy, đã nhận thông báo thành công"
+                      placeholder="Ví dụ: Khách chuyển khoản ngân hàng qua mã QR động..."
                       style={textareaStyle}
                     />
                   </div>
@@ -358,18 +352,7 @@ export function CheckoutPaymentModal({
               <SummaryRow label="Tổng tạm tính" value={subtotal} />
               <SummaryRow label="Khuyến mại" value={discount} accent="discount" />
               <SummaryRow label="Phí giao hàng" value={shipping} />
-              <SummaryRow label="Trước thuế" value={beforeTax} />
             </div>
-
-            <label style={vatToggleStyle}>
-              <input
-                type="checkbox"
-                checked={vatEnabled}
-                onChange={(event) => setVatEnabled(event.target.checked)}
-              />
-              <span>Thuế GTGT 10%</span>
-              <strong>{formatCurrency(vatAmount)}</strong>
-            </label>
 
             <div style={summaryStrongCardStyle}>
               <SummaryLine label="Còn phải thu" value={amountDue} highlight />
@@ -465,78 +448,36 @@ export function CheckoutPaymentModal({
               </div>
             </div>
 
-            <div style={methodButtonsCardStyle}>
+            <div style={{ ...methodButtonsCardStyle, gridTemplateColumns: '1fr 2fr 2fr' }}>
               <button type="button" onClick={onClose} style={backButtonStyle}>
                 ‹ Quay lại
               </button>
 
-              <div style={{ position: 'relative' }}>
-                <button
-                  type="button"
-                  onClick={() => setShowOtherMethods((previousValue) => !previousValue)}
-                  style={{
-                    ...methodActionButtonStyle,
-                    background: showOtherMethods ? '#111827' : '#0F172A',
-                  }}
-                >
-                  Khác ▾
-                </button>
+              <button
+                type="button"
+                onClick={() => setSelectedMethod('cash')}
+                style={{
+                  ...methodActionButtonStyle,
+                  background: selectedMethod === 'cash' ? '#16A34A' : '#E5E7EB',
+                  color: selectedMethod === 'cash' ? '#FFFFFF' : '#1F2937',
+                  border: selectedMethod === 'cash' ? 'none' : '1px solid #CBD5E1',
+                }}
+              >
+                TIỀN MẶT
+              </button>
 
-                {showOtherMethods ? (
-                  <div style={dropdownMenuStyle}>
-                    {otherMethods.map((method) => (
-                      <button
-                        key={method.value}
-                        type="button"
-                        onClick={() => {
-                          setSelectedMethod(method.value);
-                          setShowOtherMethods(false);
-                        }}
-                        style={{
-                          ...dropdownItemStyle,
-                          borderColor:
-                            selectedMethod === method.value ? method.color : '#E5E7EB',
-                          color:
-                            selectedMethod === method.value ? method.color : '#111827',
-                          background:
-                            selectedMethod === method.value ? `${method.color}14` : '#FFFFFF',
-                        }}
-                      >
-                        {method.label}
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
-              </div>
-
-              {paymentMethods
-                .filter((method) => ['viettelpay', 'zalopay', 'cash'].includes(method.value))
-                .map((method) => {
-                  const active = selectedMethod === method.value;
-
-                  return (
-                    <button
-                      key={method.value}
-                      type="button"
-                      onClick={() => {
-                        setSelectedMethod(method.value);
-                        setShowOtherMethods(false);
-                      }}
-                      style={{
-                        ...methodActionButtonStyle,
-                        background: active ? method.color : '#1D4ED8',
-                        ...(method.value === 'cash'
-                          ? { background: active ? '#16A34A' : '#22C55E' }
-                          : {}),
-                        ...(method.value === 'zalopay'
-                          ? { background: active ? '#0284C7' : '#0EA5E9' }
-                          : {}),
-                      }}
-                    >
-                      {method.label.toUpperCase()}
-                    </button>
-                  );
-                })}
+              <button
+                type="button"
+                onClick={() => setSelectedMethod('transfer')}
+                style={{
+                  ...methodActionButtonStyle,
+                  background: selectedMethod === 'transfer' ? '#2563EB' : '#E5E7EB',
+                  color: selectedMethod === 'transfer' ? '#FFFFFF' : '#1F2937',
+                  border: selectedMethod === 'transfer' ? 'none' : '1px solid #CBD5E1',
+                }}
+              >
+                CHUYỂN KHOẢN
+              </button>
             </div>
 
             <button

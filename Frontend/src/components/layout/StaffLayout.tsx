@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { usePosStore } from '../../lib/utils';
+import { usePosApi } from '../../lib/usePosApi';
 import { clearStaffSession, getStaffSession } from '../../features/store-manager/session';
 
 const primaryNavItems = [
@@ -13,7 +13,7 @@ const primaryNavItems = [
 export function StaffLayout() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { currentShift, isShiftOpen, closeShift } = usePosStore();
+  const { currentShift, isShiftOpen } = usePosApi();
   const session = getStaffSession();
 
   if (location.pathname === '/staff/login' || location.pathname.startsWith('/staff/manager') || location.pathname.startsWith('/staff/operations')) {
@@ -22,7 +22,7 @@ export function StaffLayout() {
 
   const shiftSummary = !isShiftOpen || !currentShift
     ? 'Chưa mở ca'
-    : `${formatShiftName(currentShift.name)} • Quỹ đầu ca ${formatCurrency(currentShift.openingCash)}`;
+    : `${currentShift.shiftName} • Quỹ đầu ca ${formatCurrency(currentShift.openingCash)}`;
 
   const handleLogout = () => {
     clearStaffSession();
@@ -30,12 +30,6 @@ export function StaffLayout() {
   };
 
   const handleQuickCloseShift = () => {
-    if (!isShiftOpen) {
-      navigate('/staff/shifts');
-      return;
-    }
-
-    closeShift();
     navigate('/staff/shifts');
   };
 
@@ -278,17 +272,4 @@ export function StaffLayout() {
 
 function formatCurrency(value: number) {
   return `${new Intl.NumberFormat('vi-VN').format(value)}đ`;
-}
-
-function formatShiftName(name: string) {
-  switch (name) {
-    case 'morning':
-      return 'Ca sáng';
-    case 'afternoon':
-      return 'Ca chiều';
-    case 'evening':
-      return 'Ca tối';
-    default:
-      return name;
-  }
 }

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { StoreManagerPageHeading } from '../components/StoreManagerPrimitives';
 import { useStoreManagerStore } from '../store/storeManagerStore';
+import { getStaffSession } from '../session';
 import type { BranchEmployee } from '../types';
 import { employeeStatusBadge, employeeStatusLabel, formatDate } from '../utils';
 
@@ -23,6 +24,9 @@ export function StoreManagerEmployeesPage() {
   const updateEmployee = useStoreManagerStore((state) => state.updateEmployee);
   const toggleEmployeeLock = useStoreManagerStore((state) => state.toggleEmployeeLock);
   const loading = useStoreManagerStore((state) => state.loading);
+
+  const session = getStaffSession();
+  const isOpsDirector = session?.role === 'OPERATIONS_DIRECTOR';
 
   const [keyword, setKeyword] = useState('');
   const [status, setStatus] = useState('all');
@@ -115,6 +119,7 @@ export function StoreManagerEmployeesPage() {
             </Field>
             <Field label="Vai trò nhân viên">
               <select className="sm-select" value={form.role} onChange={(event) => setForm({ ...form, role: event.target.value as BranchEmployee['role'] })}>
+                {isOpsDirector && <option value="Quản lý">Quản lý chi nhánh</option>}
                 <option>Thu ngân</option>
                 <option>Bếp</option>
                 <option>Phục vụ</option>

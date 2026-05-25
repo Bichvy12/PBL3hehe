@@ -7,18 +7,18 @@ import axiosClient from '../../../api/axiosClient';
 export const storeManagerApi = {
   /* ── Employees (/Employee) ──────────────────────────────── */
   getEmployees: (branchId?: string) =>
-    axiosClient.get('/Employee', { params: branchId ? { branchId } : undefined }),
+    axiosClient.get(branchId ? `/manager/employees/${branchId}` : '/Employee'),
 
   createEmployee: (data: Record<string, unknown>) =>
     axiosClient.post('/Employee', data),
 
-  updateEmployee: (id: number, data: Record<string, unknown>) =>
+  updateEmployee: (id: string, data: Record<string, unknown>) =>
     axiosClient.put(`/Employee/${id}`, data),
 
-  deleteEmployee: (id: number) =>
+  deleteEmployee: (id: string) =>
     axiosClient.delete(`/Employee/${id}`),
 
-  resetPassword: (id: number) =>
+  resetPassword: (id: string) =>
     axiosClient.put(`/Employee/${id}/reset-password`),
 
   /* ── Orders (/manager/orders) ───────────────────────────── */

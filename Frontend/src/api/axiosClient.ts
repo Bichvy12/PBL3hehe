@@ -7,8 +7,11 @@ import {
 } from '../lib/authTokens';
 
 /** baseURL đã gồm tiền tố /api — các request chỉ cần path tương đối, ví dụ `/Dish`, `/auth/staff-login` */
+const isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+const hostIp = isLocalhost ? 'localhost' : window.location.hostname;
+
 export const API_BASE_URL =
-  import.meta.env.VITE_API_URL?.replace(/\/$/, '') ?? 'http://localhost:5384/api';
+  import.meta.env.VITE_API_URL?.replace(/\/$/, '') ?? '/api';
 
 const axiosClient = axios.create({
   baseURL: API_BASE_URL,

@@ -49,6 +49,7 @@ export function DeliveryRegisterPage() {
   const [enteredCode, setEnteredCode] = useState('');
   const [verificationError, setVerificationError] = useState('');
   const [isSendingOtp, setIsSendingOtp] = useState(false);
+  const [debugOtp, setDebugOtp] = useState('');
 
   const passwordHint = useMemo(
     () => 'Mật khẩu phải từ 6 đến 128 ký tự, có ít nhất 1 chữ hoa, 1 chữ thường và 1 số.',
@@ -99,6 +100,7 @@ export function DeliveryRegisterPage() {
         setSubmitMessage('Mi hãy kiểm tra Email/SMS và nhập mã xác nhận để hoàn tất tạo tài khoản.');
         setEnteredCode('');
         setVerificationError('');
+        setDebugOtp(res.data.debug_otp || '');
         setVerificationOpen(true);
       } else {
         setSubmitMessage(res.data.message || 'Lỗi gửi OTP.');
@@ -282,7 +284,10 @@ export function DeliveryRegisterPage() {
                 />
               </div>
 
-              <p className="delivery-register-code-modal__note">Hệ thống gửi mã OTP về email trên form (API /auth/send-otp).</p>
+              <p className="delivery-register-code-modal__note">
+                Hệ thống gửi mã OTP về email trên form (API /auth/send-otp).
+                {debugOtp ? <span style={{ display: 'block', color: '#16A34A', marginTop: 6, fontWeight: 700 }}>[MÔI TRƯỜNG DEV] Mã OTP của bạn là: {debugOtp}</span> : null}
+              </p>
               {verificationError ? <p className="delivery-form__error">{verificationError}</p> : null}
 
               <div className="delivery-register-code-modal__actions">

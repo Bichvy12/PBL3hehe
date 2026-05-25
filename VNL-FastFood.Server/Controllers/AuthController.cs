@@ -1,10 +1,13 @@
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using VNL_FastFood.Server.Authorization;
 using VNL_FastFood.Server.Data;
 using VNL_FastFood.Server.Models;
 using VNL_FastFood.Server.Services;
+using System.Net;
+using System.Net.Mail;
+using Microsoft.Extensions.Configuration;
 
 namespace VNL_FastFood.Server.Controllers
 {
@@ -17,6 +20,7 @@ namespace VNL_FastFood.Server.Controllers
         private readonly PasswordHasherService _passwordHasher;
         private readonly JwtTokenService _jwtTokenService;
         private readonly IWebHostEnvironment _environment;
+        private readonly IConfiguration _configuration;
 
         private static readonly Dictionary<string, (string Otp, DateTime ExpiresAt)> OtpStore = new();
 
@@ -24,12 +28,14 @@ namespace VNL_FastFood.Server.Controllers
             ApplicationDbContext context,
             PasswordHasherService passwordHasher,
             JwtTokenService jwtTokenService,
-            IWebHostEnvironment environment)
+            IWebHostEnvironment environment,
+            IConfiguration configuration)
         {
             _context = context;
             _passwordHasher = passwordHasher;
             _jwtTokenService = jwtTokenService;
             _environment = environment;
+            _configuration = configuration;
         }
 
         [HttpPost("staff-login")]
@@ -44,10 +50,10 @@ namespace VNL_FastFood.Server.Controllers
                                     .FirstOrDefaultAsync();
 
             if (accountInfo == null || !accountInfo.Account.IsActive)
-                return BadRequest(new { ok = false, message = "Sai t�i kho?n, m?t kh?u ho?c t�i kho?n b? kh�a!" });
+                return BadRequest(new { ok = false, message = "Sai tài kho?n, m?t kh?u ho?c tài kho?n b? khóa!" });
 
             if (!_passwordHasher.Verify(req.Password, accountInfo.Account.Password))
-                return BadRequest(new { ok = false, message = "Sai t�i kho?n, m?t kh?u ho?c t�i kho?n b? kh�a!" });
+                return BadRequest(new { ok = false, message = "Sai tài kho?n, m?t kh?u ho?c tài kho?n b? khóa!" });
 
             if (_passwordHasher.NeedsRehash(accountInfo.Account.Password))
             {
@@ -66,7 +72,7 @@ namespace VNL_FastFood.Server.Controllers
             return Ok(new
             {
                 ok = true,
-                message = "??ng nh?p th�nh c�ng",
+                message = "??ng nh?p thành công",
                 accessToken,
                 expiresIn = 480 * 60,
                 account = new
@@ -85,7 +91,7 @@ namespace VNL_FastFood.Server.Controllers
         public async Task<IActionResult> CustomerRegister([FromBody] CustomerRegRequest req)
         {
             if (await _context.Customers.AnyAsync(c => c.Phone == req.Phone || c.Email == req.Email))
-                return BadRequest(new { ok = false, message = "S? ?i?n tho?i ho?c Email ?� t?n t?i!" });
+                return BadRequest(new { ok = false, message = "S? ?i?n tho?i ho?c Email ?ă t?n t?i!" });
 
             var cus = new Customer
             {
@@ -104,7 +110,7 @@ namespace VNL_FastFood.Server.Controllers
             return Ok(new
             {
                 ok = true,
-                message = "T?o t�i kho?n th�nh c�ng!",
+                message = "T?o tài kho?n thành công!",
                 accessToken,
                 accountId = cus.CustomerID,
                 account = new
@@ -126,7 +132,7 @@ namespace VNL_FastFood.Server.Controllers
                 .FirstOrDefaultAsync(c => c.Email == req.EmailOrPhone || c.Phone == req.EmailOrPhone);
 
             if (cus == null || !_passwordHasher.Verify(req.Password, cus.Password))
-                return BadRequest(new { ok = false, message = "Email/S?T ho?c m?t kh?u ch?a ?�ng." });
+                return BadRequest(new { ok = false, message = "Email/S?T ho?c m?t kh?u ch?a ?úng." });
 
             if (_passwordHasher.NeedsRehash(cus.Password))
             {
@@ -140,7 +146,7 @@ namespace VNL_FastFood.Server.Controllers
             return Ok(new
             {
                 ok = true,
-                message = "??ng nh?p th�nh c�ng",
+                message = "??ng nh?p thành công",
                 accessToken,
                 account = new
                 {
@@ -164,11 +170,54 @@ namespace VNL_FastFood.Server.Controllers
             var response = new Dictionary<string, object>
             {
                 ["ok"] = true,
-                ["message"] = "M� x�c nh?n ?� ???c g?i ??n email c?a b?n."
+                ["message"] = "Mã xác thực đã được gửi đến email của bạn."
             };
 
             if (_environment.IsDevelopment())
                 response["debug_otp"] = otp;
+
+            var smtpServer = _configuration["Smtp:Server"];
+            var smtpPortStr = _configuration["Smtp:Port"];
+            var senderEmail = _configuration["Smtp:SenderEmail"];
+            var senderPassword = _configuration["Smtp:Password"];
+            var senderName = _configuration["Smtp:SenderName"] ?? "VNL FastFood";
+
+            if (!string.IsNullOrEmpty(smtpServer) && 
+                !string.IsNullOrEmpty(senderEmail) && 
+                !string.IsNullOrEmpty(senderPassword))
+            {
+                try
+                {
+                    int smtpPort = int.TryParse(smtpPortStr, out var p) ? p : 587;
+                    using (var mail = new MailMessage())
+                    {
+                        mail.From = new MailAddress(senderEmail, senderName);
+                        mail.To.Add(new MailAddress(req.Email));
+                        mail.Subject = "VNL FastFood - Mã xác thực đăng ký tài khoản";
+                        mail.Body = $@"
+                            <h3>Xác thực tài khoản VNL FastFood</h3>
+                            <p>Chào bạn,</p>
+                            <p>Mã xác thực (OTP) đăng ký tài khoản của bạn là: <strong>{otp}</strong></p>
+                            <p>Mã này có hiệu lực trong vòng 10 phút. Vui lòng không chia sẻ mã này với bất kỳ ai.</p>
+                            <br/>
+                            <p>Trân trọng,</p>
+                            <p>Đội ngũ VNL FastFood</p>";
+                        mail.IsBodyHtml = true;
+
+                        using (var smtp = new SmtpClient(smtpServer, smtpPort))
+                        {
+                            smtp.Credentials = new NetworkCredential(senderEmail, senderPassword);
+                            smtp.EnableSsl = true;
+                            smtp.Send(mail);
+                        }
+                    }
+                    Console.WriteLine($"[Email] Đã gửi OTP thành công tới {req.Email} qua Gmail SMTP.");
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"[Email Error] Không thể gửi mail tới {req.Email}: {ex.Message}");
+                }
+            }
 
             return Ok(response);
         }
@@ -180,9 +229,9 @@ namespace VNL_FastFood.Server.Controllers
             if (OtpStore.TryGetValue(key, out var entry) && entry.ExpiresAt > DateTime.UtcNow && entry.Otp == req.Otp)
             {
                 OtpStore.Remove(key);
-                return Ok(new { ok = true, message = "X�c th?c th�nh c�ng!" });
+                return Ok(new { ok = true, message = "Xác th?c thành công!" });
             }
-            return BadRequest(new { ok = false, message = "M� x�c nh?n kh�ng h?p l? ho?c ?� h?t h?n." });
+            return BadRequest(new { ok = false, message = "Mă xác nh?n không h?p l? ho?c ?ă h?t h?n." });
         }
     }
 

@@ -401,12 +401,94 @@ namespace VNL_FastFood.Server.Controllers
         }
 
         // ========================================================
+        // 14. LẤY CHI TIẾT ĐƠN HÀNG GIẢ LẬP (KHÔNG CẦN LOGIN)
+        // ========================================================
+        [AllowAnonymous]
+        [HttpGet("{orderId}/mock-details")]
+        public async Task<IActionResult> GetMockDetails(int orderId)
+        {
+            var order = await _context.Orders.FindAsync(orderId);
+            if (order == null) return NotFound(new { ok = false, message = "Đơn hàng không tồn tại." });
+            return Ok(new { ok = true, orderCode = order.OrderCode, total = order.Total, status = order.Status });
+        }
+
+        // ========================================================
+        // 15. THANH TOÁN GIẢ LẬP TỪ ĐIỆN THOẠI (KHÔNG CẦN LOGIN)
+        // ========================================================
+        [AllowAnonymous]
+        [HttpPost("{orderId}/mock-checkout")]
+        public async Task<IActionResult> MockCheckout(int orderId, [FromBody] CheckoutOrderRequest req)
+        {
+            var order = await _context.Orders.Include(o => o.Items).FirstOrDefaultAsync(o => o.OrderID == orderId);
+            if (order == null) return NotFound(new { ok = false, message = "Không tìm thấy đơn hàng." });
+
+            if (order.Status == "completed")
+                return Ok(new { ok = true, message = "Đơn hàng này đã được thanh toán trước đó.", order = await MapToDto(order) });
+
+            order.Status = "completed";
+            order.PaymentMethod = req.PaymentMethod;
+            order.ReceivedAmount = req.ReceivedAmount;
+            order.ChangeAmount = req.ReceivedAmount - order.Total;
+            order.PaidAt = DateTime.Now;
+
+            // Xử lý điểm thành viên
+            if (!string.IsNullOrEmpty(order.CustomerPhone))
+            {
+                var customer = await _context.Customers.FirstOrDefaultAsync(c => c.Phone == order.CustomerPhone);
+                if (customer != null)
+                {
+                    // Khấu trừ điểm đã tiêu
+                    if (order.RedeemedPoints.HasValue && order.RedeemedPoints.Value > 0)
+                    {
+                        customer.LoyaltyPoints -= order.RedeemedPoints.Value;
+                    }
+
+                    // Cộng điểm mới: 10% giá trị đơn hàng (1 điểm = 1,000 VND)
+                    int earnedPoints = (int)(order.Total / 1000m * 0.1m);
+                    customer.LoyaltyPoints += earnedPoints;
+                }
+            }
+
+            await _context.SaveChangesAsync();
+
+            var dto = await MapToDto(order);
+            return Ok(new { ok = true, message = "Thanh toán giả lập thành công!", order = dto });
+        }
+
+        // ========================================================
+        // 16. LẤY TRẠNG THÁI ĐƠN HÀNG ĐỂ POLLING (KHÔNG CẦN LOGIN)
+        // ========================================================
+        [AllowAnonymous]
+        [HttpGet("{orderId}/status")]
+        public async Task<IActionResult> GetOrderStatus(int orderId)
+        {
+            var order = await _context.Orders.FindAsync(orderId);
+            if (order == null) return NotFound(new { ok = false, message = "Đơn hàng không tồn tại." });
+            return Ok(new { ok = true, status = order.Status });
+        }
+
+        // ========================================================
+        // 17. LẤY CHI TIẾT ĐƠN HÀNG ĐẦY ĐỦ (KHÔNG CẦN LOGIN)
+        // ========================================================
+        [AllowAnonymous]
+        [HttpGet("{orderId}/details")]
+        public async Task<IActionResult> GetOrderDetails(int orderId)
+        {
+            var order = await _context.Orders
+                .Include(o => o.Items)
+                .FirstOrDefaultAsync(o => o.OrderID == orderId);
+
+            if (order == null) return NotFound(new { ok = false, message = "Không tìm thấy đơn hàng." });
+            return Ok(await MapToDto(order));
+        }
+
+        // ========================================================
         // HÀM TÍNH TOÁN LẠI ĐƠN HÀNG
         // ========================================================
         private void RecalculateOrder(Order order)
         {
             order.Subtotal = order.Items.Sum(i => i.LineTotal);
-            order.VatAmount = order.Subtotal * 0.08m; // VAT 8%
+            order.VatAmount = 0; // VAT 0%
             order.Total = order.Subtotal + order.VatAmount + order.ShippingFee
                         - order.PromotionDiscount - order.LoyaltyDiscount;
             if (order.Total < 0) order.Total = 0;
@@ -416,7 +498,12 @@ namespace VNL_FastFood.Server.Controllers
         {
             if (string.IsNullOrEmpty(imagePath)) return string.Empty;
             if (imagePath.StartsWith("http") || imagePath.StartsWith("/images/")) return imagePath;
-            return $"{Request.Scheme}://{Request.Host}/uploads/{imagePath}";
+
+            var cleanPath = imagePath;
+            if (cleanPath.StartsWith("/uploads/")) cleanPath = cleanPath.Substring(9);
+            else if (cleanPath.StartsWith("uploads/")) cleanPath = cleanPath.Substring(8);
+
+            return $"{Request.Scheme}://{Request.Host}/uploads/{cleanPath}";
         }
 
         private async Task<OrderDto?> MapToDto(Order? order)

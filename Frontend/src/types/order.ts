@@ -8,7 +8,8 @@ export type PaymentMethod =
   | 'master'
   | 'momo'
   | 'viettelpay'
-  | 'zalopay';
+  | 'zalopay'
+  | 'transfer';
 export type OrderType = 'in-store' | 'delivery' | 'pickup';
 
 export interface OrderItemModifier {

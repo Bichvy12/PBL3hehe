@@ -210,11 +210,6 @@ export function DeliveryPaymentPage() {
                 </div>
 
                 <div>
-                  <span>Tax:</span>
-                  <strong>VND {cartSummary.tax.toLocaleString('vi-VN')}</strong>
-                </div>
-
-                <div>
                   <span>Discount:</span>
                   <strong>- VND {cartSummary.discount.toLocaleString('vi-VN')}</strong>
                 </div>
@@ -224,6 +219,7 @@ export function DeliveryPaymentPage() {
                   <strong>VND {cartSummary.total.toLocaleString('vi-VN')}</strong>
                 </div>
               </div>
+
 
               <div className="delivery-review-summary__actions">
                 <button

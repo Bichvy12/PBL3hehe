@@ -31,8 +31,8 @@ const emptyMenuForm: MenuFormState = {
   basePrice: '',
   image: '/images/Products/food1.jpg',
   status: 'active',
-  taxRate: '8',
-  serviceFeeRate: '2',
+  taxRate: '0',
+  serviceFeeRate: '0',
   availableBranches: '5',
   isCombo: false,
 };
@@ -48,6 +48,11 @@ export function OperationsDirectorMasterMenuPage() {
   const syncMenuToBranches = useOperationsDirectorStore((state) => state.syncMenuToBranches);
   const addCombo = useOperationsDirectorStore((state) => state.addCombo);
   const updateCombo = useOperationsDirectorStore((state) => state.updateCombo);
+
+  const categories = useOperationsDirectorStore((state) => state.categories);
+  const addCategory = useOperationsDirectorStore((state) => state.addCategory);
+  const updateCategory = useOperationsDirectorStore((state) => state.updateCategory);
+  const deleteCategory = useOperationsDirectorStore((state) => state.deleteCategory);
 
   const [tab, setTab] = useState<MenuTab>('all');
   const [search, setSearch] = useState('');
@@ -84,7 +89,13 @@ export function OperationsDirectorMasterMenuPage() {
     }
   };
 
-  const categories = useMemo(() => Array.from(new Set(masterMenuItems.map((item) => item.category))), [masterMenuItems]);
+  const handleOpenCreateForm = () => {
+    setForm({
+      ...emptyMenuForm,
+      category: categories[0]?.categoryName ?? '',
+    });
+    setIsFormOpen(true);
+  };
   const filteredItems = masterMenuItems.filter((item) => {
     const keyword = search.trim().toLowerCase();
     const matchesKeyword = !keyword || `${item.name} ${item.sku}`.toLowerCase().includes(keyword);
@@ -204,7 +215,7 @@ export function OperationsDirectorMasterMenuPage() {
         eyebrow="Master menu"
         title="Quản lý menu toàn chuỗi"
         description="Tạo món, quản lý giá bán, combo và đồng bộ master menu xuống các chi nhánh."
-        action={<button className="sm-btn sm-btn--primary" type="button" onClick={() => setIsFormOpen(true)}><i className="ti-plus" />Tạo món mới</button>}
+        action={<button className="sm-btn sm-btn--primary" type="button" onClick={handleOpenCreateForm}><i className="ti-plus" />Tạo món mới</button>}
       />
 
       <div className="sm-grid sm-grid--stats" style={{ marginBottom: 18 }}>
@@ -227,10 +238,17 @@ export function OperationsDirectorMasterMenuPage() {
           <form className="sm-form-grid" onSubmit={handleSubmit}>
             <label className="sm-form-field"><span>SKU</span><input className="sm-input" value={form.sku} onChange={(event) => setForm({ ...form, sku: event.target.value })} /></label>
             <label className="sm-form-field"><span>Tên món</span><input className="sm-input" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
-            <label className="sm-form-field"><span>Danh mục</span><select className="sm-select" value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })}>{categories.map((category) => <option key={category} value={category}>{category}</option>)}</select></label>
+            <label className="sm-form-field">
+              <span>Danh mục</span>
+              {categories.length === 0 ? (
+                <span style={{ color: '#da291c', fontSize: '0.88rem', fontWeight: 800 }}>Vui lòng tạo danh mục trước!</span>
+              ) : (
+                <select className="sm-select" value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })}>
+                  {categories.map((cat) => <option key={cat.id} value={cat.categoryName}>{cat.categoryName}</option>)}
+                </select>
+              )}
+            </label>
             <label className="sm-form-field"><span>Giá bán</span><input className="sm-input" type="number" min="1" value={form.basePrice} onChange={(event) => setForm({ ...form, basePrice: event.target.value })} /></label>
-            <label className="sm-form-field"><span>Thuế (%)</span><input className="sm-input" type="number" min="0" value={form.taxRate} onChange={(event) => setForm({ ...form, taxRate: event.target.value })} /></label>
-            <label className="sm-form-field"><span>Phí dịch vụ (%)</span><input className="sm-input" type="number" min="0" value={form.serviceFeeRate} onChange={(event) => setForm({ ...form, serviceFeeRate: event.target.value })} /></label>
             <label className="sm-form-field"><span>Số chi nhánh áp dụng</span><input className="sm-input" type="number" min="0" value={form.availableBranches} onChange={(event) => setForm({ ...form, availableBranches: event.target.value })} /></label>
             <label className="sm-form-field"><span>Trạng thái</span><select className="sm-select" value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value as MasterMenuStatus })}><option value="active">Đang bán</option><option value="draft">Nháp</option><option value="inactive">Ngưng bán</option></select></label>
             <div className="sm-form-field sm-form-field--full">
@@ -268,7 +286,7 @@ export function OperationsDirectorMasterMenuPage() {
               <tbody>{filteredItems.map((item) => <tr key={item.id}>
                 <td><div className="operations-director-menu-item"><img src={item.image} alt={item.name} /><div><strong>{item.name}</strong><div className="sm-muted">{item.sku}</div></div></div></td>
                 <td>{item.category}</td>
-                <td><strong>{formatVnd(item.basePrice)}</strong><div className="sm-muted">VAT {item.taxRate}% • Fee {item.serviceFeeRate}%</div></td>
+                <td><strong>{formatVnd(item.basePrice)}</strong></td>
                 <td><span className={menuStatusBadge(item.status)}>{menuStatusLabel(item.status)}</span></td>
                 <td>{item.availableBranches} chi nhánh</td>
                 <td>{formatDateTime(item.updatedAt)}</td>
@@ -296,6 +314,108 @@ export function OperationsDirectorMasterMenuPage() {
           ))}
         </div>
       </OperationsDirectorSection>
+
+      <OperationsDirectorSection title="Quản lý danh mục món ăn" description="Thêm, sửa hoặc xóa danh mục món ăn cho toàn hệ thống và POS.">
+        <CategoryManagementSection
+          categories={categories}
+          addCategory={addCategory}
+          updateCategory={updateCategory}
+          deleteCategory={deleteCategory}
+        />
+      </OperationsDirectorSection>
+    </div>
+  );
+}
+
+function CategoryManagementSection({
+  categories,
+  addCategory,
+  updateCategory,
+  deleteCategory,
+}: {
+  categories: any[];
+  addCategory: (name: string) => Promise<boolean>;
+  updateCategory: (id: string, name: string) => Promise<boolean>;
+  deleteCategory: (id: string) => Promise<boolean>;
+}) {
+  const [newCatName, setNewCatName] = useState('');
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCatName.trim()) {
+      window.alert('Vui lòng nhập tên danh mục.');
+      return;
+    }
+    const ok = await addCategory(newCatName.trim());
+    if (ok) {
+      setNewCatName('');
+    }
+  };
+
+  const handleEdit = async (cat: any) => {
+    const nextName = window.prompt(`Nhập tên mới cho danh mục "${cat.categoryName}":`, cat.categoryName);
+    if (nextName === null) return;
+    if (!nextName.trim()) {
+      window.alert('Tên danh mục không được để trống.');
+      return;
+    }
+    await updateCategory(cat.id, nextName.trim());
+  };
+
+  const handleDelete = async (cat: any) => {
+    if (window.confirm(`Bạn có chắc chắn muốn xóa danh mục "${cat.categoryName}"? Các chi nhánh sẽ không hiển thị danh mục này nữa.`)) {
+      await deleteCategory(cat.id);
+    }
+  };
+
+  return (
+    <div>
+      <form onSubmit={handleSubmit} className="sm-filter-row" style={{ marginBottom: 16 }}>
+        <input
+          className="sm-input"
+          placeholder="Tên danh mục mới (ví dụ: Pizza, Mì Ý...)"
+          value={newCatName}
+          onChange={(e) => setNewCatName(e.target.value)}
+          style={{ flex: 1 }}
+        />
+        <button className="sm-btn sm-btn--primary" type="submit">
+          <i className="ti-plus" /> Thêm danh mục
+        </button>
+      </form>
+
+      {categories.length === 0 ? (
+        <OperationsDirectorEmptyState message="Chưa có danh mục nào. Hãy tạo danh mục đầu tiên!" />
+      ) : (
+        <div className="sm-table-wrap">
+          <table className="sm-table">
+            <thead>
+              <tr>
+                <th style={{ width: 140 }}>Mã danh mục</th>
+                <th>Tên danh mục</th>
+                <th style={{ width: 200, textAlign: 'right' }}>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              {categories.map((cat) => (
+                <tr key={cat.id}>
+                  <td><strong>#{cat.id}</strong></td>
+                  <td><strong>{cat.categoryName}</strong></td>
+                  <td style={{ textAlign: 'right' }}>
+                    <div className="sm-filter-row" style={{ justifyContent: 'flex-end', marginBottom: 0 }}>
+                      <button className="sm-btn sm-btn--secondary" type="button" onClick={() => handleEdit(cat)}>
+                        Sửa
+                      </button>
+                      <button className="sm-btn sm-btn--danger" type="button" onClick={() => handleDelete(cat)}>
+                        Xóa
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

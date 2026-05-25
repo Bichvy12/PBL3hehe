@@ -53,10 +53,10 @@ export function DeliveryOrderSummaryPanel({
       <div className="delivery-order-panel__totals">
         <div><span>Sub Total</span><strong>{cartSummary.subtotal.toLocaleString('vi-VN')}đ</strong></div>
         <div><span>Delivery Charge</span><strong>{cartSummary.deliveryCharge.toLocaleString('vi-VN')}đ</strong></div>
-        <div><span>Tax</span><strong>{cartSummary.tax.toLocaleString('vi-VN')}đ</strong></div>
         <div><span>Discount</span><strong>-{cartSummary.discount.toLocaleString('vi-VN')}đ</strong></div>
         <div className="delivery-order-panel__grand-total"><span>Total</span><strong>{cartSummary.total.toLocaleString('vi-VN')}đ</strong></div>
       </div>
+
 
       {hidePrimaryAction ? null : (
         <Link

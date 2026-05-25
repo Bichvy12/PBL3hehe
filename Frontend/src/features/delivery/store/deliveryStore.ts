@@ -150,7 +150,7 @@ function formatEtaFromAddress(address?: DeliveryAddress | null) {
 function calculateCartSummary(cartItems: DeliveryCartItem[], appliedCouponCode: string | null): DeliveryCartSummary {
   const subtotal = cartItems.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
   const deliveryCharge = subtotal <= 0 ? 0 : subtotal >= 99000 ? 15000 : 25000;
-  const tax = subtotal <= 0 ? 0 : Math.round(subtotal * 0.05);
+  const tax = 0;
 
   let discount = 0;
   if (appliedCouponCode) {
@@ -167,6 +167,7 @@ function calculateCartSummary(cartItems: DeliveryCartItem[], appliedCouponCode: 
   const total = Math.max(subtotal + deliveryCharge + tax - discount, 0);
   return { subtotal, deliveryCharge, tax, discount, total };
 }
+
 
 function mapDbAddressToFrontend(dbAddr: any): DeliveryAddress {
   return {

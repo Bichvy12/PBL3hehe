@@ -10,6 +10,7 @@ import { PosPage } from '../features/pos/pages/PosPage';
 import { OnlineOrdersPage } from '../features/online-orders/pages/OnlineOrdersPage';
 import { SettingPage } from '../features/settings/pages/SettingPage';
 import { ShiftSummaryPage } from '../features/shifts/pages/ShiftSummaryPage';
+import { MockPaymentPage } from '../features/pos/pages/MockPaymentPage';
 
 import { DeliveryHomePage } from '../features/delivery/pages/DeliveryHomePage';
 import { DeliveryOffersPage } from '../features/delivery/pages/DeliveryOffersPage';
@@ -54,6 +55,10 @@ export const router = createBrowserRouter([
     path: '/',
     element: <MainLayout />,
     children: [{ index: true, element: <LandingPage /> }],
+  },
+  {
+    path: '/pay-mock',
+    element: <MockPaymentPage />,
   },
   {
     path: '/staff',

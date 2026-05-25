@@ -31,7 +31,7 @@ namespace VNL_FastFood.Server.Controllers
         {
             var category = await _context.Categories.FindAsync(id);
             if (category == null)
-                return NotFound(new { Message = "Kh?ng t?m th?y danh m?c." });
+                return NotFound(new { Message = "Không tìm thấy danh mục." });
             return Ok(category);
         }
 
@@ -39,12 +39,12 @@ namespace VNL_FastFood.Server.Controllers
         public async Task<IActionResult> Create([FromBody] CategoryRequest req)
         {
             if (string.IsNullOrWhiteSpace(req.CategoryName))
-                return BadRequest(new { Message = "T?n danh m?c kh?ng du?c d? tr?ng." });
+                return BadRequest(new { Message = "Tên danh mục không được để trống." });
 
             bool exists = await _context.Categories
                 .AnyAsync(c => c.CategoryName.ToLower() == req.CategoryName.Trim().ToLower());
             if (exists)
-                return BadRequest(new { Message = $"Danh m?c '{req.CategoryName}' d? t?n t?i." });
+                return BadRequest(new { Message = $"Danh mục '{req.CategoryName}' đã tồn tại." });
 
             var newCategory = new Category
             {
@@ -53,7 +53,7 @@ namespace VNL_FastFood.Server.Controllers
             _context.Categories.Add(newCategory);
             await _context.SaveChangesAsync();
 
-            return Ok(new { Message = $"?? th?m danh m?c '{newCategory.CategoryName}'.", Data = newCategory });
+            return Ok(new { Message = $"Đã thêm danh mục '{newCategory.CategoryName}'.", Data = newCategory });
         }
 
         [HttpPut("{id}")]
@@ -61,15 +61,15 @@ namespace VNL_FastFood.Server.Controllers
         {
             var category = await _context.Categories.FindAsync(id);
             if (category == null)
-                return NotFound(new { Message = "Kh?ng t?m th?y danh m?c." });
+                return NotFound(new { Message = "Không tìm thấy danh mục." });
 
             if (string.IsNullOrWhiteSpace(req.CategoryName))
-                return BadRequest(new { Message = "T?n danh m?c kh?ng du?c d? tr?ng." });
+                return BadRequest(new { Message = "Tên danh mục không được để trống." });
 
             category.CategoryName = req.CategoryName.Trim();
             await _context.SaveChangesAsync();
 
-            return Ok(new { Message = "C?p nh?t th?nh c?ng.", Data = category });
+            return Ok(new { Message = "Cập nhật thành công.", Data = category });
         }
 
         [HttpDelete("{id}")]
@@ -77,16 +77,16 @@ namespace VNL_FastFood.Server.Controllers
         {
             var category = await _context.Categories.FindAsync(id);
             if (category == null)
-                return NotFound(new { Message = "Kh?ng t?m th?y danh m?c." });
+                return NotFound(new { Message = "Không tìm thấy danh mục." });
             bool hasDishs = await _context.Dishes
                 .AnyAsync(d => d.CategoryID == id && d.IsAvailable);
             if (hasDishs)
-                return BadRequest(new { Message = "Kh?ng th? x?a ? danh m?c n?y dang c? m?n an." });
+                return BadRequest(new { Message = "Không thể xóa vì danh mục này đang có món ăn." });
 
             _context.Categories.Remove(category);
             await _context.SaveChangesAsync();
 
-            return Ok(new { Message = $"?? x?a danh m?c '{category.CategoryName}'." });
+            return Ok(new { Message = $"Đã xóa danh mục '{category.CategoryName}'." });
         }
     }
     public class CategoryRequest

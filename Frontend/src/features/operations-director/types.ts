@@ -181,9 +181,13 @@ export interface ProcessPolicy {
   status: 'draft' | 'active' | 'archived';
   updatedAt: string;
 }
-
 export interface MenuSyncState {
   status: 'idle' | 'synced';
   lastSyncedAt?: string;
   affectedBranches: number;
+}
+
+export interface OpsCategory {
+  id: string;
+  categoryName: string;
 }

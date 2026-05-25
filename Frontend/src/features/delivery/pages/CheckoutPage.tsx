@@ -145,16 +145,12 @@ export function CheckoutPage() {
                   <strong>VND {cartSummary.deliveryCharge.toLocaleString('vi-VN')}</strong>
                 </div>
 
-                <div>
-                  <span>Tax:</span>
-                  <strong>VND {cartSummary.tax.toLocaleString('vi-VN')}</strong>
-                </div>
-
                 <div className="delivery-review-summary__grand">
                   <span>Total:</span>
                   <strong>VND {cartSummary.total.toLocaleString('vi-VN')}</strong>
                 </div>
               </div>
+
 
               <div className="delivery-review-summary__actions">
                 <button

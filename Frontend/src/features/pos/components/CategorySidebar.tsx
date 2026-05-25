@@ -1,28 +1,39 @@
-import type { ProductCategory } from '../../../types';
-
-type PosCategory = 'all' | ProductCategory;
-
 type CategorySidebarProps = {
-  activeCategory: PosCategory;
-  onChangeCategory: (category: PosCategory) => void;
+  activeCategory: string;
+  onChangeCategory: (category: string) => void;
+  categoriesList: Array<{ categoryID: number; categoryName: string }>;
 };
 
-const categories: Array<{ value: PosCategory; label: string; icon: string }> = [
-  { value: 'all', label: 'Tất cả', icon: '🧩' },
-  { value: 'burger', label: 'Burger', icon: '🍔' },
-  { value: 'fried-chicken', label: 'Gà rán', icon: '🍗' },
-  { value: 'fries', label: 'Khoai tây', icon: '🍟' },
-  { value: 'combo', label: 'Combo', icon: '🥡' },
-  { value: 'drink', label: 'Nước uống', icon: '🥤' },
-  { value: 'coffee', label: 'Cafe', icon: '☕' },
-  { value: 'dessert', label: 'Tráng miệng', icon: '🍰' },
-  { value: 'breakfast', label: 'Bữa sáng', icon: '🍳' },
-];
+function getEmojiForCategory(name: string): string {
+  const n = name.toLowerCase();
+  if (n.includes('burger') || n.includes('bánh mì')) return '🍔';
+  if (n.includes('gà') || n.includes('chicken')) return '🍗';
+  if (n.includes('khoai') || n.includes('fries') || n.includes('chiên')) return '🍟';
+  if (n.includes('combo') || n.includes('set') || n.includes('khay')) return '🥡';
+  if (n.includes('nước') || n.includes('uống') || n.includes('drink') || n.includes('ngọt')) return '🥤';
+  if (n.includes('cafe') || n.includes('cà phê') || n.includes('coffee')) return '☕';
+  if (n.includes('tráng') || n.includes('bánh') || n.includes('dessert') || n.includes('kem')) return '🍰';
+  if (n.includes('sáng') || n.includes('breakfast') || n.includes('trứng')) return '🍳';
+  if (n.includes('mì') || n.includes('noodle') || n.includes('pasta') || n.includes('ý')) return '🍜';
+  if (n.includes('pizza')) return '🍕';
+  if (n.includes('snack') || n.includes('ăn vặt')) return '🍿';
+  return '🍽️';
+}
 
 export function CategorySidebar({
   activeCategory,
   onChangeCategory,
+  categoriesList,
 }: CategorySidebarProps) {
+  const dynamicCategories = [
+    { value: 'all', label: 'Tất cả', icon: '🧩' },
+    ...categoriesList.map((cat) => ({
+      value: cat.categoryName,
+      label: cat.categoryName,
+      icon: getEmojiForCategory(cat.categoryName),
+    })),
+  ];
+
   return (
     <aside
       style={{
@@ -38,7 +49,7 @@ export function CategorySidebar({
         overflowY: 'auto',
       }}
     >
-      {categories.map((category) => {
+      {dynamicCategories.map((category) => {
         const active = activeCategory === category.value;
 
         return (

@@ -27,7 +27,7 @@ export interface BranchEmployee {
   gender: EmployeeGender;
   username: string;
   password: string;
-  role: 'Thu ngân' | 'Bếp' | 'Phục vụ' | 'Giao hàng';
+  role: 'Quản lý' | 'Thu ngân' | 'Bếp' | 'Phục vụ' | 'Giao hàng';
   status: EmployeeStatus;
 }
 

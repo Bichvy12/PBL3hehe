@@ -41,6 +41,7 @@ function parseResultArray<T>(data: any): T[] {
 
 function mapRoleName(roleName: string): BranchEmployee['role'] {
   const l = (roleName ?? '').toLowerCase();
+  if (l.includes('quản lý') || l.includes('manager') || l.includes('store')) return 'Quản lý';
   if (l.includes('cashier') || l.includes('thu ngân')) return 'Thu ngân';
   if (l.includes('chef') || l.includes('bếp') || l.includes('kitchen')) return 'Bếp';
   if (l.includes('delivery') || l.includes('giao')) return 'Giao hàng';
@@ -48,6 +49,7 @@ function mapRoleName(roleName: string): BranchEmployee['role'] {
 }
 
 function roleNameToId(role: BranchEmployee['role']): number {
+  if (role === 'Quản lý') return 1;
   if (role === 'Thu ngân') return 2;
   if (role === 'Bếp') return 4;
   if (role === 'Giao hàng') return 3;
@@ -57,7 +59,7 @@ function roleNameToId(role: BranchEmployee['role']): number {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function mapEmployee(raw: any): BranchEmployee {
   return {
-    id: String(raw.userID ?? raw.userId ?? raw.id ?? ''),
+    id: String(raw.userID ?? raw.userId ?? raw.id ?? raw.phoneNumber ?? raw.phone ?? ''),
     branchId: raw.storeID ?? raw.storeId ?? raw.branchId ?? '',
     fullName: raw.fullName ?? '',
     phone: raw.phoneNumber ?? raw.phone ?? '',
@@ -164,6 +166,9 @@ function mapBranchMenuItem(raw: any): ApiBranchMenuItem {
 interface StoreManagerState {
   /* data */
   branch: typeof managedBranch;
+  selectedBranchId: string | null;
+  selectedBranchName: string | null;
+  setSelectedBranch: (branchId: string, branchName: string) => void;
   employees: BranchEmployee[];
   orders: BranchOrder[];
   menuStates: BranchMenuItemState[];        // backward-compat (derived from branchMenuItems)
@@ -218,6 +223,8 @@ interface StoreManagerState {
 /* ── store ─────────────────────────────────────────────────── */
 
 function getBranchId(): string {
+  const selectedId = useStoreManagerStore.getState?.().selectedBranchId;
+  if (selectedId) return selectedId;
   return getStaffSession()?.branchId ?? managedBranch.id;
 }
 
@@ -229,6 +236,16 @@ export const useStoreManagerStore = create<StoreManagerState>((set, get) => ({
       ? { id: s.branchId, name: s.branchName, address: '', hotline: '' }
       : managedBranch;
   })(),
+  selectedBranchId: null,
+  selectedBranchName: null,
+  setSelectedBranch: (branchId, branchName) => {
+    set({
+      selectedBranchId: branchId,
+      selectedBranchName: branchName,
+      branch: { id: branchId, name: branchName, address: '', hotline: '' }
+    });
+    void get().hydrateFromApi();
+  },
   employees: [],
   orders: [],
   menuStates: [],
@@ -409,14 +426,7 @@ export const useStoreManagerStore = create<StoreManagerState>((set, get) => ({
 
   updateEmployee: async (employeeId, payload) => {
     try {
-      const numId = Number(employeeId);
-      if (isNaN(numId)) {
-        // local-only fallback for non-numeric IDs
-        set((s) => ({
-          employees: s.employees.map((e) => (e.id === employeeId ? { ...e, ...payload } : e)),
-        }));
-        return true;
-      }
+      if (!employeeId) return false;
       const body: Record<string, unknown> = {};
       if (payload.fullName != null) body.fullName = payload.fullName;
       if (payload.phone != null) body.phoneNumber = payload.phone;
@@ -427,13 +437,17 @@ export const useStoreManagerStore = create<StoreManagerState>((set, get) => ({
       if (payload.gender != null) body.gender = payload.gender;
       if (payload.citizenId != null) body.citizenId = payload.citizenId;
 
-      const res = await storeManagerApi.updateEmployee(numId, body);
+      const res = await storeManagerApi.updateEmployee(employeeId, body);
       if (res.data?.ok !== false) {
         await get().fetchEmployees();
         return true;
       }
     } catch (err) {
-      console.warn('[StoreManager] updateEmployee error', err);
+      console.warn('[StoreManager] updateEmployee error, falling back to local update', err);
+      set((s) => ({
+        employees: s.employees.map((e) => (e.id === employeeId ? { ...e, ...payload } : e)),
+      }));
+      return true;
     }
     return false;
   },
@@ -442,9 +456,18 @@ export const useStoreManagerStore = create<StoreManagerState>((set, get) => ({
     const emp = get().employees.find((e) => e.id === employeeId);
     if (!emp) return false;
 
-    const numId = Number(employeeId);
-    if (isNaN(numId)) {
-      // local fallback
+    try {
+      if (emp.status === 'active') {
+        // lock -> soft delete
+        await storeManagerApi.deleteEmployee(employeeId);
+      } else {
+        // unlock -> re-activate via update
+        await storeManagerApi.updateEmployee(employeeId, { isActive: true });
+      }
+      await get().fetchEmployees();
+      return true;
+    } catch (err) {
+      console.warn('[StoreManager] toggleEmployeeLock error, falling back to local toggle', err);
       set((s) => ({
         employees: s.employees.map((e) =>
           e.id === employeeId ? { ...e, status: e.status === 'active' ? 'locked' : 'active' } : e,
@@ -452,21 +475,6 @@ export const useStoreManagerStore = create<StoreManagerState>((set, get) => ({
       }));
       return true;
     }
-
-    try {
-      if (emp.status === 'active') {
-        // lock → soft delete
-        await storeManagerApi.deleteEmployee(numId);
-      } else {
-        // unlock → re-activate via update
-        await storeManagerApi.updateEmployee(numId, { isActive: true });
-      }
-      await get().fetchEmployees();
-      return true;
-    } catch (err) {
-      console.warn('[StoreManager] toggleEmployeeLock error', err);
-    }
-    return false;
   },
 
   /* ── order actions ──────────────────────────────────────── */

@@ -19,6 +19,7 @@ export function PosPage() {
     currentShift,
     orders,
     products,
+    categories,
     addProductToOrder,
     increaseItemQuantity,
     decreaseItemQuantity,
@@ -188,6 +189,7 @@ export function PosPage() {
             <CategorySidebar
               activeCategory={activeCategory}
               onChangeCategory={setActiveCategory}
+              categoriesList={categories}
             />
           </div>
 
@@ -283,7 +285,6 @@ function ReceiptModal({ snapshot, onClose }: { snapshot: any; onClose: () => voi
               { label: 'Tạm tính', value: snapshot.order.subtotal },
               { label: 'Khuyến mại', value: snapshot.order.promotionDiscount, negative: true },
               { label: 'Đổi điểm', value: snapshot.order.loyaltyDiscount, negative: true },
-              { label: 'Thuế GTGT', value: snapshot.order.vatAmount },
               { label: 'Tổng thanh toán', value: snapshot.order.total, strong: true },
               { label: 'Khách đưa', value: snapshot.order.receivedAmount },
               { label: 'Tiền thừa', value: snapshot.order.changeAmount },

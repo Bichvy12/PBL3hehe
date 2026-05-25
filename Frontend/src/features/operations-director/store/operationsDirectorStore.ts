@@ -31,6 +31,7 @@ import type {
   OperationKpi,
   OperationsBranch,
   OperationsManager,
+  OpsCategory,
   PricingPolicy,
   ProcessPolicy,
   RolePolicy,
@@ -94,6 +95,12 @@ interface OperationsDirectorState {
   updateRolePolicy: (policyId: string, payload: Partial<RolePolicy>) => Promise<void>;
   updatePricingPolicy: (policyId: string, payload: Partial<PricingPolicy>) => Promise<void>;
   updateProcessPolicy: (policyId: string, payload: Partial<ProcessPolicy>) => Promise<void>;
+
+  categories: OpsCategory[];
+  fetchCategories: () => Promise<void>;
+  addCategory: (categoryName: string) => Promise<boolean>;
+  updateCategory: (id: string, categoryName: string) => Promise<boolean>;
+  deleteCategory: (id: string) => Promise<boolean>;
 }
 
 function assignedManagerPhones(branches: OperationsBranch[]): Set<string> {
@@ -127,6 +134,7 @@ export const useOperationsDirectorStore = create<OperationsDirectorState>((set, 
   pricingPolicies: [],
   processPolicies: [],
   menuSync: { status: 'idle', affectedBranches: 0 },
+  categories: [],
 
   fetchBranches: async () => {
     try {
@@ -234,6 +242,7 @@ export const useOperationsDirectorStore = create<OperationsDirectorState>((set, 
       store.fetchMasterMenu(),
       store.fetchSupplyData(),
       store.fetchOperationsCatalog(),
+      store.fetchCategories(),
     ]);
   },
 
@@ -753,6 +762,75 @@ export const useOperationsDirectorStore = create<OperationsDirectorState>((set, 
     } catch (error) {
       console.error(error);
       window.alert('Lỗi khi cập nhật quy trình.');
+    }
+  },
+
+  fetchCategories: async () => {
+    try {
+      const res = await opsDirectorApi.getCategories();
+      const raw = Array.isArray(res.data) ? res.data : [];
+      const mapped = raw.map((row: any) => ({
+        id: String(row.categoryID ?? row.categoryId ?? row.id ?? row.ID ?? ''),
+        categoryName: String(row.categoryName ?? row.CategoryName ?? '')
+      }));
+      set({ categories: mapped });
+    } catch (error) {
+      console.warn('Không tải được danh sách danh mục:', error);
+    }
+  },
+
+  addCategory: async (categoryName) => {
+    try {
+      const res = await opsDirectorApi.createCategory({ categoryName });
+      const result = parseServiceResult(res.data);
+      if (!result.success) {
+        window.alert(result.message || 'Không tạo được danh mục.');
+        return false;
+      }
+      await get().fetchCategories();
+      return true;
+    } catch (error: any) {
+      console.error(error);
+      window.alert(error.response?.data?.message || 'Lỗi khi tạo danh mục.');
+      return false;
+    }
+  },
+
+  updateCategory: async (id, categoryName) => {
+    const numId = Number(id);
+    if (Number.isNaN(numId)) return false;
+    try {
+      const res = await opsDirectorApi.updateCategory(numId, { categoryName });
+      const result = parseServiceResult(res.data);
+      if (!result.success) {
+        window.alert(result.message || 'Không sửa được danh mục.');
+        return false;
+      }
+      await get().fetchCategories();
+      return true;
+    } catch (error: any) {
+      console.error(error);
+      window.alert(error.response?.data?.message || 'Lỗi khi sửa danh mục.');
+      return false;
+    }
+  },
+
+  deleteCategory: async (id) => {
+    const numId = Number(id);
+    if (Number.isNaN(numId)) return false;
+    try {
+      const res = await opsDirectorApi.deleteCategory(numId);
+      const result = parseServiceResult(res.data);
+      if (!result.success) {
+        window.alert(result.message || 'Không xóa được danh mục.');
+        return false;
+      }
+      await get().fetchCategories();
+      return true;
+    } catch (error: any) {
+      console.error(error);
+      window.alert(error.response?.data?.message || 'Lỗi khi xóa danh mục. Danh mục này có thể đang chứa món ăn.');
+      return false;
     }
   },
 }));

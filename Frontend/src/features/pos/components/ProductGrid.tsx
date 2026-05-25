@@ -2,27 +2,13 @@ import React from 'react';
 import type { Product, ProductCategory } from '../../../types';
 import { ProductCard } from './ProductCard';
 
-type PosCategory = 'all' | ProductCategory;
-
 type ProductGridProps = {
   products: Product[];
-  activeCategory: PosCategory;
+  activeCategory: string;
   searchValue: string;
   onSearchChange: (value: string) => void;
   onSearchSubmit: () => void;
   onAddProduct: (product: Product) => void;
-};
-
-const categoryLabels: Record<PosCategory, string> = {
-  all: 'Tất cả sản phẩm',
-  burger: 'Burger',
-  'fried-chicken': 'Gà rán',
-  fries: 'Khoai tây',
-  combo: 'Combo',
-  drink: 'Nước uống',
-  coffee: 'Cafe',
-  dessert: 'Tráng miệng',
-  breakfast: 'Bữa sáng',
 };
 
 export function ProductGrid({
@@ -129,7 +115,7 @@ export function ProductGrid({
             color: '#1C1C1C',
           }}
         >
-          {categoryLabels[activeCategory]}
+          {activeCategory === 'all' ? 'Tất cả sản phẩm' : activeCategory}
         </h2>
 
         <p

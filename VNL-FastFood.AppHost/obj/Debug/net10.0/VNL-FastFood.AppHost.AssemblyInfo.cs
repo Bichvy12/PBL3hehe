@@ -27,7 +27,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("VNL-FastFood.AppHost")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+b49c3821c8c46b68df91dc2c8876d94e475c2cc8")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+770df963e87f0b3a805bde35bdfa6285aaa06258")]
 [assembly: System.Reflection.AssemblyProductAttribute("VNL-FastFood.AppHost")]
 [assembly: System.Reflection.AssemblyTitleAttribute("VNL-FastFood.AppHost")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
