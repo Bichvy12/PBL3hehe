@@ -13,7 +13,7 @@ const primaryNavItems = [
 export function StaffLayout() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { currentShift, isShiftOpen } = usePosApi();
+  const { currentShift, isShiftOpen, closeShift } = usePosApi();
   const session = getStaffSession();
 
   if (location.pathname === '/staff/login' || location.pathname.startsWith('/staff/manager') || location.pathname.startsWith('/staff/operations')) {
@@ -29,8 +29,35 @@ export function StaffLayout() {
     navigate('/staff/login');
   };
 
-  const handleQuickCloseShift = () => {
-    navigate('/staff/shifts');
+  const handleLogoutClick = () => {
+    const confirm = window.confirm("Bạn có chắc chắn muốn đăng xuất?");
+    if (confirm) {
+      handleLogout();
+    }
+  };
+
+  const handleLandingClick = () => {
+    navigate('/');
+  };
+
+  const handleQuickCloseShift = async () => {
+    if (isShiftOpen && currentShift) {
+      const confirm = window.confirm("Bạn có chắc chắn muốn đóng ca làm việc này ngay lập tức? Hệ thống sẽ tự động kết ca và tính toán doanh thu.");
+      if (confirm) {
+        try {
+          const result = await closeShift(0);
+          if (result?.success) {
+            window.alert("Đã đóng ca thành công!");
+          } else {
+            window.alert(result?.message || "Đóng ca thất bại.");
+          }
+        } catch {
+          window.alert("Lỗi hệ thống khi đóng ca.");
+        }
+      }
+    } else {
+      window.alert("Không có ca làm việc nào đang mở.");
+    }
   };
 
   return (
@@ -188,7 +215,7 @@ export function StaffLayout() {
 
             <button
               type="button"
-              onClick={() => navigate('/')}
+              onClick={handleLandingClick}
               style={{
                 minHeight: 54,
                 borderRadius: 20,
@@ -233,7 +260,7 @@ export function StaffLayout() {
 
             <button
               type="button"
-              onClick={handleLogout}
+              onClick={handleLogoutClick}
               style={{
                 minHeight: 54,
                 borderRadius: 20,

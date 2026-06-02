@@ -18,6 +18,9 @@ export const storeManagerApi = {
   deleteEmployee: (id: string) =>
     axiosClient.delete(`/Employee/${id}`),
 
+  createAccount: (phone: string) =>
+    axiosClient.post(`/Employee/${phone}/create-account`),
+
   resetPassword: (id: string) =>
     axiosClient.put(`/Employee/${id}/reset-password`),
 
@@ -55,10 +58,29 @@ export const storeManagerApi = {
   updateImportRequestStatus: (id: number, status: string) =>
     axiosClient.put(`/manager/import-requests/${id}/status`, { status }),
 
+  confirmImportRequestReceived: (id: number) =>
+    axiosClient.post(`/manager/import-requests/${id}/receive`),
+
+  getIngredients: () =>
+    axiosClient.get('/supply/ingredients'),
+
+  dispatchTransferRequest: (id: number) =>
+    axiosClient.post(`/Supply/transfer-requests/${id}/dispatch`),
+
+  receiveTransferRequest: (id: number) =>
+    axiosClient.post(`/Supply/transfer-requests/${id}/receive`),
+
+  getTransferRequests: () =>
+    axiosClient.get('/Supply/transfer-requests'),
+
   /* ── Branch Menu (/manager/branch-menu) ─────────────────── */
   getBranchMenu: () =>
     axiosClient.get('/manager/branch-menu'),
 
   toggleBranchMenuItem: (masterMenuItemId: number) =>
     axiosClient.put(`/manager/branch-menu/${masterMenuItemId}/toggle`),
+
+  /* ── Customers (/manager/customers) ─────────────────────── */
+  getCustomers: () =>
+    axiosClient.get('/manager/customers'),
 };

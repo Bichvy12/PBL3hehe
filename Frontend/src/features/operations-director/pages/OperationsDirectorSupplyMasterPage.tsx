@@ -1,15 +1,17 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { OperationsDirectorPageHeading, OperationsDirectorSection, OperationsDirectorStatCard } from '../components/OperationsDirectorPrimitives';
 import { useOperationsDirectorStore } from '../store/operationsDirectorStore';
 
-type SupplyTab = 'ingredients' | 'suppliers' | 'bom';
+type SupplyTab = 'ingredients' | 'suppliers' | 'bom' | 'branch_inventory' | 'transfers';
 
 export function OperationsDirectorSupplyMasterPage() {
   const ingredients = useOperationsDirectorStore((state) => state.ingredients);
   const suppliers = useOperationsDirectorStore((state) => state.suppliers);
   const bomItems = useOperationsDirectorStore((state) => state.bomItems);
   const masterMenuItems = useOperationsDirectorStore((state) => state.masterMenuItems);
+  const branchInventoryMatrix = useOperationsDirectorStore((state) => state.branchInventoryMatrix);
+  const transferRequests = useOperationsDirectorStore((state) => state.transferRequests);
   const addIngredient = useOperationsDirectorStore((state) => state.addIngredient);
   const updateIngredient = useOperationsDirectorStore((state) => state.updateIngredient);
   const addSupplier = useOperationsDirectorStore((state) => state.addSupplier);
@@ -27,6 +29,20 @@ export function OperationsDirectorSupplyMasterPage() {
   const visibleIngredients = ingredients.filter((item) => !normalizedKeyword || `${item.code} ${item.name} ${item.category}`.toLowerCase().includes(normalizedKeyword));
   const visibleSuppliers = suppliers.filter((item) => !normalizedKeyword || `${item.name} ${item.email}`.toLowerCase().includes(normalizedKeyword));
   const visibleBom = bomItems.filter((item) => !normalizedKeyword || `${item.productName} ${item.ingredientName}`.toLowerCase().includes(normalizedKeyword));
+
+  const visibleMatrix = useMemo(() => {
+    if (!branchInventoryMatrix || !branchInventoryMatrix.matrix) return [];
+    return branchInventoryMatrix.matrix.filter((item: any) =>
+      !normalizedKeyword || item.ingredientName.toLowerCase().includes(normalizedKeyword)
+    );
+  }, [branchInventoryMatrix, normalizedKeyword]);
+
+  const visibleTransfers = useMemo(() => {
+    return transferRequests.filter((item: any) =>
+      !normalizedKeyword ||
+      `${item.ingredientName} ${item.fromBranchName} ${item.toBranchName}`.toLowerCase().includes(normalizedKeyword)
+    );
+  }, [transferRequests, normalizedKeyword]);
 
   const supplierCount = suppliers.length;
   const avgLeadDays = supplierCount
@@ -135,6 +151,8 @@ export function OperationsDirectorSupplyMasterPage() {
         <button className={`operations-director-tab${tab === 'ingredients' ? ' operations-director-tab--active' : ''}`} type="button" onClick={() => setTab('ingredients')}>Nguyên liệu</button>
         <button className={`operations-director-tab${tab === 'suppliers' ? ' operations-director-tab--active' : ''}`} type="button" onClick={() => setTab('suppliers')}>Nhà cung cấp</button>
         <button className={`operations-director-tab${tab === 'bom' ? ' operations-director-tab--active' : ''}`} type="button" onClick={() => setTab('bom')}>BOM</button>
+        <button className={`operations-director-tab${tab === 'branch_inventory' ? ' operations-director-tab--active' : ''}`} type="button" onClick={() => setTab('branch_inventory')}>Tồn kho liên chi nhánh</button>
+        <button className={`operations-director-tab${tab === 'transfers' ? ' operations-director-tab--active' : ''}`} type="button" onClick={() => setTab('transfers')}>Lịch điều phối</button>
       </div>
 
       <OperationsDirectorSection title="Bộ lọc dữ liệu" description="Tìm nhanh theo tên/mã ở từng nhóm dữ liệu.">
@@ -185,6 +203,103 @@ export function OperationsDirectorSupplyMasterPage() {
             <div className="operations-director-form-actions"><button className="sm-btn sm-btn--primary" type="submit">Thêm BOM</button></div>
           </form>
           <div className="sm-table-wrap"><table className="sm-table"><thead><tr><th>Món</th><th>Nguyên liệu</th><th>Định mức</th><th>Hao hụt</th><th>Thao tác</th></tr></thead><tbody>{visibleBom.map((item) => <tr key={item.id}><td><strong>{item.productName}</strong></td><td>{item.ingredientName}</td><td>{item.quantity} {item.unit}</td><td>{item.wastageRate}%</td><td><button className="sm-btn sm-btn--secondary" type="button" onClick={() => { void updateBomItem(item.id, { wastageRate: item.wastageRate + 0.5 }); }}>+0.5% hao hụt</button></td></tr>)}</tbody></table></div>
+        </OperationsDirectorSection>
+      ) : null}
+
+      {tab === 'branch_inventory' ? (
+        <OperationsDirectorSection title="Đối chiếu tồn kho liên chi nhánh" description="Bảng đối soát tồn kho nguyên liệu thời gian thực trên toàn chuỗi cửa hàng.">
+          {(!branchInventoryMatrix || !branchInventoryMatrix.branches || branchInventoryMatrix.branches.length === 0) ? (
+            <div style={{ padding: 32, textAlign: 'center' }}>
+              <span className="sm-muted">Đang tải dữ liệu đối soát...</span>
+            </div>
+          ) : (
+            <div className="sm-table-wrap">
+              <table className="sm-table">
+                <thead>
+                  <tr>
+                    <th>Nguyên liệu</th>
+                    <th>Tồn an toàn (Min)</th>
+                    {branchInventoryMatrix.branches.map((b: any) => (
+                      <th key={b.branchID}>{b.name || b.branchID}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleMatrix.map((item: any) => (
+                    <tr key={item.ingredientID}>
+                      <td><strong>{item.ingredientName}</strong></td>
+                      <td>{item.minStockLevel} {item.unit}</td>
+                      {branchInventoryMatrix.branches.map((b: any) => {
+                        const brData = item.branches.find((br: any) => br.branchID === b.branchID);
+                        const qty = brData ? brData.quantity : 0;
+                        const status = brData ? brData.status : 'none';
+                        return (
+                          <td key={b.branchID}>
+                            <span className={
+                              status === 'out' ? 'sm-badge sm-badge--red'
+                                : status === 'low' ? 'sm-badge sm-badge--yellow'
+                                : status === 'ok' ? 'sm-badge sm-badge--green'
+                                : 'sm-badge sm-badge--gray'
+                            }>
+                              {qty} {item.unit}
+                            </span>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </OperationsDirectorSection>
+      ) : null}
+
+      {tab === 'transfers' ? (
+        <OperationsDirectorSection title="Lịch điều phối toàn chuỗi" description="Theo dõi các lịch điều chuyển nguyên vật liệu giữa các chi nhánh.">
+          {transferRequests.length === 0 ? (
+            <p className="sm-muted">Chưa có lịch điều phối nào được tạo.</p>
+          ) : (
+            <div className="sm-table-wrap">
+              <table className="sm-table">
+                <thead>
+                  <tr>
+                    <th>Lịch điều phối</th>
+                    <th>Chi nhánh nguồn</th>
+                    <th>Chi nhánh nhận</th>
+                    <th>Ngày hẹn</th>
+                    <th>Trạng thái</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleTransfers.map((request) => (
+                    <tr key={request.id}>
+                      <td>
+                        <strong>{request.ingredientName}</strong>
+                        <div className="sm-muted">{request.quantity} {request.unit}</div>
+                      </td>
+                      <td>{request.fromBranchName}</td>
+                      <td>{request.toBranchName}</td>
+                      <td>{request.scheduledDate.slice(0, 10)}</td>
+                      <td>
+                        <span className={
+                          request.status === 'completed' ? 'sm-badge sm-badge--green'
+                            : request.status === 'scheduled' ? 'sm-badge sm-badge--blue'
+                            : request.status === 'in_transit' ? 'sm-badge sm-badge--yellow'
+                            : 'sm-badge sm-badge--red'
+                        }>
+                          {request.status === 'scheduled' ? 'Đã lên lịch'
+                            : request.status === 'in_transit' ? 'Đang giao'
+                            : request.status === 'completed' ? 'Hoàn tất'
+                            : 'Đã hủy'}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </OperationsDirectorSection>
       ) : null}
     </div>

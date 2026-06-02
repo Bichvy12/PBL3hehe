@@ -58,7 +58,7 @@ export function OrderTrackingPage() {
           <section className="delivery-summary-card">
             <p className="delivery-summary-card__label">Order Summary</p>
             <h3>{statusLabels[order.status] ?? order.status}</h3>
-            <p>{selectedAddress ? `${selectedAddress.houseNumber} ${selectedAddress.street}, ${selectedAddress.ward}, ${selectedAddress.city}` : 'Địa chỉ không xác định'}</p>
+            <p>{order.deliveryAddress || (selectedAddress ? `${selectedAddress.houseNumber} ${selectedAddress.street}, ${selectedAddress.ward}, ${selectedAddress.city}` : 'Địa chỉ không xác định')}</p>
             <p>ETA: {order.estimatedDeliveryTime}</p>
             <p>Total: {order.total.toLocaleString('vi-VN')}đ</p>
             <div className="delivery-order-panel__details">

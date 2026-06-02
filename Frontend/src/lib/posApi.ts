@@ -54,6 +54,15 @@ export type ApiShift = {
   totalOrders?: number;
 };
 
+export type ApiShiftStats = {
+  shiftID: number;
+  openOrdersCount: number;
+  completedOrdersCount: number;
+  totalRevenue: number;
+  cashRevenue: number;
+  transferRevenue: number;
+};
+
 export type ApiCustomer = {
   customerID?: number;
   phone: string;
@@ -135,6 +144,12 @@ export const shiftApi = {
     axiosClient
       .post<ServiceResult<ApiShift>>(`/Shift/${shiftId}/close`, { closingCash })
       .then((r) => toServiceResult<ApiShift>(r.data, 'Đóng ca thất bại')),
+
+  getHistory: () =>
+    axiosClient.get<ApiShift[]>('/Shift/history').then((r) => r.data ?? []),
+
+  getStats: (shiftId: number) =>
+    axiosClient.get<ApiShiftStats>(`/Shift/${shiftId}/stats`).then((r) => r.data),
 };
 
 // ─── Order API ────────────────────────────────────────────────

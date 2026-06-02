@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("VNL-FastFood.Server")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+770df963e87f0b3a805bde35bdfa6285aaa06258")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ab6ff8c055f63161899e14cb1effdc0baf937e0d")]
 [assembly: System.Reflection.AssemblyProductAttribute("VNL-FastFood.Server")]
 [assembly: System.Reflection.AssemblyTitleAttribute("VNL-FastFood.Server")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

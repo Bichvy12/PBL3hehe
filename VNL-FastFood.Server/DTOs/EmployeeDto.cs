@@ -10,6 +10,10 @@ namespace VNL_FastFood.Server.DTOs
         public string StoreName { get; set; } = string.Empty;
         public bool HasAccount { get; set; }
         public bool IsActive { get; set; }
+        public string Username { get; set; } = string.Empty;
+        public string CitizenID { get; set; } = string.Empty;
+        public string Gender { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
     }
 
     public class CreateEmployeeRequest
@@ -22,6 +26,9 @@ namespace VNL_FastFood.Server.DTOs
         public string StoreID { get; set; } = string.Empty;
 
         public bool CreateAccountNow { get; set; } = false;
+        public string CitizenID { get; set; } = string.Empty;
+        public string Gender { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
     }
 
     public class UpdateEmployeeRequest
@@ -31,6 +38,9 @@ namespace VNL_FastFood.Server.DTOs
         public string Address { get; set; } = string.Empty;
         public int RoleID { get; set; }
         public string StoreID { get; set; } = string.Empty;
+        public string CitizenID { get; set; } = string.Empty;
+        public string Gender { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
     }
 
     public class ServiceResult

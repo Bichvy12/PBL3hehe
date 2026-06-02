@@ -15,4 +15,5 @@ export const deliveryApi = {
   getOrderHistory: (customerId: number) => axiosClient.get(`/customer-profile/${customerId}/orders`),
   createOrder: (data: any) => axiosClient.post('/order/create', data),
   trackOrder: (orderCode: string, phone: string) => axiosClient.get(`/Order/track/${orderCode}`, { params: { phone } }),
+  getBranches: () => axiosClient.get('/Order/branches'),
 };

@@ -67,6 +67,7 @@ namespace VNL_FastFood.Server.DTOs
         public int? PromotionID { get; set; }
         public string? PromotionTitle { get; set; }
         public string? Note { get; set; }
+        public string? DeliveryAddress { get; set; }
 
         public int? ShiftID { get; set; }
         public string? CashierPhone { get; set; }

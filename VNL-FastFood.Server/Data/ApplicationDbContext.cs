@@ -33,6 +33,7 @@ namespace VNL_FastFood.Server.Data
         public DbSet<OpsRolePolicy> OpsRolePolicies { get; set; }
         public DbSet<OpsPricingPolicy> OpsPricingPolicies { get; set; }
         public DbSet<OpsProcessPolicy> OpsProcessPolicies { get; set; }
+        public DbSet<BranchInventory> BranchInventories { get; set; }
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -113,6 +114,11 @@ namespace VNL_FastFood.Server.Data
                     .WithMany(c => c.Lines)
                     .HasForeignKey(l => l.ChainComboID)
                     .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<BranchInventory>(entity =>
+            {
+                entity.HasIndex(bi => new { bi.BranchID, bi.IngredientID }).IsUnique();
             });
         }
     }

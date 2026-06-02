@@ -20,6 +20,7 @@ import type {
   InventoryItem,
   InventoryStatus,
   RevenueData,
+  TransferRequest,
 } from '../types';
 
 /* ── helpers ──────────────────────────────────────────────── */
@@ -66,9 +67,9 @@ function mapEmployee(raw: any): BranchEmployee {
     email: raw.email ?? '',
     address: raw.address ?? '',
     dateOfBirth: raw.dateOfBirth ?? raw.birthDate ?? '',
-    citizenId: raw.citizenId ?? '',
+    citizenId: raw.citizenID ?? raw.citizenId ?? '',
     gender: raw.gender ?? 'Khác',
-    username: raw.username ?? '',
+    username: raw.username || (raw.hasAccount ? (raw.phoneNumber ?? raw.phone ?? '') : ''),
     password: '',
     role: mapRoleName(raw.roleName ?? raw.role ?? ''),
     status: raw.isActive === false ? 'locked' : 'active',
@@ -148,6 +149,22 @@ function mapImportRequest(raw: any): ImportRequest {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapTransferRequest(raw: any): TransferRequest {
+  return {
+    id: String(raw.transferRequestID ?? raw.transferRequestId ?? raw.id ?? ''),
+    fromBranchId: raw.fromBranchID ?? raw.fromBranchId ?? '',
+    fromBranchName: raw.fromBranchName ?? '',
+    toBranchId: raw.toBranchID ?? raw.toBranchId ?? '',
+    toBranchName: raw.toBranchName ?? '',
+    ingredientName: raw.ingredientName ?? '',
+    quantity: raw.quantity ?? 0,
+    unit: raw.unit ?? '',
+    status: (raw.status ?? 'scheduled').toLowerCase() as TransferRequest['status'],
+    scheduledDate: raw.scheduledDate ?? '',
+  };
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function mapBranchMenuItem(raw: any): ApiBranchMenuItem {
   return {
     masterMenuItemId: raw.masterMenuItemID ?? raw.masterMenuItemId ?? 0,
@@ -158,6 +175,20 @@ function mapBranchMenuItem(raw: any): ApiBranchMenuItem {
     image: raw.image ?? raw.dish?.image ?? null,
     isActiveGlobal: raw.isActiveGlobal ?? raw.isActive ?? true,
     isActiveAtBranch: raw.isActiveAtBranch ?? true,
+  };
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapCustomer(raw: any): BranchCustomer {
+  return {
+    id: String(raw.id ?? ''),
+    branchId: raw.branchId ?? '',
+    fullName: raw.fullName ?? '',
+    email: raw.email ?? '',
+    phone: raw.phone ?? '',
+    hasOnlineAccount: raw.hasOnlineAccount ?? false,
+    loyaltyPoints: raw.loyaltyPoints ?? 0,
+    lastOrderAt: raw.lastOrderAt ?? '',
   };
 }
 
@@ -178,6 +209,7 @@ interface StoreManagerState {
   topDishes: ApiTopDish[];
   inventory: InventoryItem[];
   importRequests: ImportRequest[];
+  transferRequests: TransferRequest[];
   customers: BranchCustomer[];               // mock — no API
   feedbacks: CustomerFeedback[];             // mock — no API
 
@@ -192,7 +224,7 @@ interface StoreManagerState {
   };
 
   /* employee actions */
-  addEmployee: (payload: Omit<BranchEmployee, 'id' | 'branchId' | 'status'>) => Promise<boolean>;
+  addEmployee: (payload: Omit<BranchEmployee, 'id' | 'branchId' | 'status'>, createAccountNow?: boolean) => Promise<boolean>;
   updateEmployee: (employeeId: string, payload: Partial<BranchEmployee>) => Promise<boolean>;
   toggleEmployeeLock: (employeeId: string) => Promise<boolean>;
 
@@ -206,6 +238,9 @@ interface StoreManagerState {
   /* inventory actions */
   createImportRequest: (payload: { ingredientName: string; quantity: number; unit: string; reason: string }) => Promise<boolean>;
   reportInventoryIssue: (itemId: string, status: InventoryStatus) => Promise<boolean>;
+  confirmImportRequestReceived: (requestId: string) => Promise<boolean>;
+  dispatchTransfer: (id: string) => Promise<boolean>;
+  receiveTransfer: (id: string) => Promise<boolean>;
 
   /* feedback (local) */
   updateFeedbackStatus: (feedbackId: string, status: CustomerFeedback['status']) => void;
@@ -216,7 +251,9 @@ interface StoreManagerState {
   fetchBranchMenu: () => Promise<void>;
   fetchInventory: () => Promise<void>;
   fetchImportRequests: () => Promise<void>;
+  fetchTransferRequests: () => Promise<void>;
   fetchAnalytics: (from: string, to: string) => Promise<void>;
+  fetchCustomers: () => Promise<void>;
   hydrateFromApi: () => Promise<void>;
 }
 
@@ -255,7 +292,8 @@ export const useStoreManagerStore = create<StoreManagerState>((set, get) => ({
   topDishes: [],
   inventory: [],
   importRequests: [],
-  customers: branchCustomersMock,
+  transferRequests: [],
+  customers: [],
   feedbacks: feedbackMock,
 
   loading: {
@@ -344,6 +382,16 @@ export const useStoreManagerStore = create<StoreManagerState>((set, get) => ({
     }
   },
 
+  fetchTransferRequests: async () => {
+    try {
+      const { data } = await storeManagerApi.getTransferRequests();
+      const arr = parseResultArray(data);
+      set({ transferRequests: arr.map(mapTransferRequest) });
+    } catch (err) {
+      console.warn('[StoreManager] fetchTransferRequests error', err);
+    }
+  },
+
   fetchAnalytics: async (from: string, to: string) => {
     set((s) => ({ loading: { ...s.loading, analytics: true } }));
     try {
@@ -378,7 +426,24 @@ export const useStoreManagerStore = create<StoreManagerState>((set, get) => ({
     }
   },
 
+  fetchCustomers: async () => {
+    try {
+      const { data } = await storeManagerApi.getCustomers();
+      const arr = parseResultArray(data);
+      set({ customers: arr.map(mapCustomer) });
+    } catch (err) {
+      console.warn('[StoreManager] fetchCustomers error', err);
+    }
+  },
+
   hydrateFromApi: async () => {
+    const s = getStaffSession();
+    if (s && !get().selectedBranchId) {
+      set({
+        branch: { id: s.branchId, name: s.branchName, address: '', hotline: '' }
+      });
+    }
+
     const store = get();
     const today = new Date();
     const from = new Date(today);
@@ -392,13 +457,15 @@ export const useStoreManagerStore = create<StoreManagerState>((set, get) => ({
       store.fetchBranchMenu(),
       store.fetchInventory(),
       store.fetchImportRequests(),
+      store.fetchTransferRequests(),
       store.fetchAnalytics(fromStr, toStr),
+      store.fetchCustomers(),
     ]);
   },
 
   /* ── employee actions ───────────────────────────────────── */
 
-  addEmployee: async (payload) => {
+  addEmployee: async (payload, createAccountNow) => {
     try {
       const bid = getBranchId();
       const res = await storeManagerApi.createEmployee({
@@ -406,13 +473,12 @@ export const useStoreManagerStore = create<StoreManagerState>((set, get) => ({
         phoneNumber: payload.phone,
         email: payload.email,
         address: payload.address || '',
-        dateOfBirth: payload.dateOfBirth || new Date().toISOString().slice(0, 10),
-        citizenId: payload.citizenId || '',
+        birthDate: payload.dateOfBirth || new Date().toISOString().slice(0, 10),
+        citizenID: payload.citizenId || '',
         gender: payload.gender || 'Khác',
         roleID: roleNameToId(payload.role),
         storeID: bid,
-        username: payload.username || payload.phone,
-        password: payload.password || 'Password123!',
+        createAccountNow: createAccountNow ?? false,
       });
       if (res.data?.ok !== false) {
         await get().fetchEmployees();
@@ -427,15 +493,16 @@ export const useStoreManagerStore = create<StoreManagerState>((set, get) => ({
   updateEmployee: async (employeeId, payload) => {
     try {
       if (!employeeId) return false;
-      const body: Record<string, unknown> = {};
-      if (payload.fullName != null) body.fullName = payload.fullName;
-      if (payload.phone != null) body.phoneNumber = payload.phone;
-      if (payload.email != null) body.email = payload.email;
-      if (payload.address != null) body.address = payload.address;
-      if (payload.dateOfBirth != null) body.dateOfBirth = payload.dateOfBirth;
-      if (payload.role != null) body.roleID = roleNameToId(payload.role);
-      if (payload.gender != null) body.gender = payload.gender;
-      if (payload.citizenId != null) body.citizenId = payload.citizenId;
+      const body: Record<string, unknown> = {
+        fullName: payload.fullName || '',
+        birthDate: payload.dateOfBirth || new Date().toISOString().slice(0, 10),
+        address: payload.address || '',
+        roleID: roleNameToId(payload.role || 'Thu ngân'),
+        storeID: getBranchId(),
+        citizenID: payload.citizenId || '',
+        gender: payload.gender || 'Khác',
+        email: payload.email || '',
+      };
 
       const res = await storeManagerApi.updateEmployee(employeeId, body);
       if (res.data?.ok !== false) {
@@ -601,6 +668,54 @@ export const useStoreManagerStore = create<StoreManagerState>((set, get) => ({
       ),
     }));
     return true;
+  },
+
+  confirmImportRequestReceived: async (requestId) => {
+    try {
+      const numId = Number(requestId);
+      if (isNaN(numId)) return false;
+      const res = await storeManagerApi.confirmImportRequestReceived(numId);
+      if (res.data?.ok !== false) {
+        await get().fetchImportRequests();
+        await get().fetchInventory();
+        return true;
+      }
+    } catch (err) {
+      console.warn('[StoreManager] confirmImportRequestReceived error', err);
+    }
+    return false;
+  },
+
+  dispatchTransfer: async (id) => {
+    try {
+      const numId = Number(id);
+      if (isNaN(numId)) return false;
+      const res = await storeManagerApi.dispatchTransferRequest(numId);
+      if (res.data?.ok !== false) {
+        await get().fetchTransferRequests();
+        await get().fetchInventory();
+        return true;
+      }
+    } catch (err) {
+      console.warn('[StoreManager] dispatchTransfer error', err);
+    }
+    return false;
+  },
+
+  receiveTransfer: async (id) => {
+    try {
+      const numId = Number(id);
+      if (isNaN(numId)) return false;
+      const res = await storeManagerApi.receiveTransferRequest(numId);
+      if (res.data?.ok !== false) {
+        await get().fetchTransferRequests();
+        await get().fetchInventory();
+        return true;
+      }
+    } catch (err) {
+      console.warn('[StoreManager] receiveTransfer error', err);
+    }
+    return false;
   },
 
   /* ── feedback (local only — no backend API) ─────────────── */

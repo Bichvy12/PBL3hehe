@@ -16,12 +16,12 @@ namespace VNL_FastFood.Server.Controllers
 
         // -- Ingredients ---------------------------------------
 
-        /// <summary>Danh sách nguyên li?u</summary>
+        /// <summary>Danh sach nguyen lieu</summary>
         [HttpGet("ingredients")]
         public async Task<IActionResult> GetIngredients()
             => Ok(await _service.GetIngredientsAsync());
 
-        /// <summary>Thêm nguyên li?u m?i</summary>
+        /// <summary>Them nguyen lieu moi</summary>
         [HttpPost("ingredients")]
         public async Task<IActionResult> CreateIngredient([FromBody] CreateIngredientRequest req)
         {
@@ -29,7 +29,7 @@ namespace VNL_FastFood.Server.Controllers
             return result.Success ? Ok(result) : BadRequest(result);
         }
 
-        /// <summary>C?p nh?t nguyên li?u</summary>
+        /// <summary>Cap nhat nguyen lieu</summary>
         [HttpPut("ingredients/{id}")]
         public async Task<IActionResult> UpdateIngredient(int id, [FromBody] UpdateIngredientRequest req)
         {
@@ -37,7 +37,7 @@ namespace VNL_FastFood.Server.Controllers
             return result.Success ? Ok(result) : BadRequest(result);
         }
 
-        /// <summary>B?t/t?t nguyên li?u</summary>
+        /// <summary>Bat/tat nguyen lieu</summary>
         [HttpPatch("ingredients/{id}/toggle")]
         public async Task<IActionResult> ToggleIngredient(int id)
         {
@@ -47,12 +47,12 @@ namespace VNL_FastFood.Server.Controllers
 
         // -- Import Requests -----------------------------------
 
-        /// <summary>Danh sách yêu c?u nh?p hàng (l?c theo status: pending|approved|rejected)</summary>
+        /// <summary>Danh sach yeu cau nhap hang (loc theo status: pending|approved|rejected)</summary>
         [HttpGet("import-requests")]
         public async Task<IActionResult> GetImportRequests([FromQuery] string? status = null)
             => Ok(await _service.GetImportRequestsAsync(status));
 
-        /// <summary>T?o yêu c?u nh?p hàng t? chi nhánh</summary>
+        /// <summary>Tao yeu cau nhap hang tu chi nhanh</summary>
         [HttpPost("import-requests")]
         public async Task<IActionResult> CreateImportRequest([FromBody] CreateImportRequestRequest req)
         {
@@ -60,7 +60,7 @@ namespace VNL_FastFood.Server.Controllers
             return result.Success ? Ok(result) : BadRequest(result);
         }
 
-        /// <summary>Duy?t yêu c?u nh?p hàng</summary>
+        /// <summary>Duyet yeu cau nhap hang</summary>
         [HttpPost("import-requests/{id}/approve")]
         public async Task<IActionResult> ApproveImportRequest(int id, [FromBody] ProcessImportRequestRequest req)
         {
@@ -68,7 +68,7 @@ namespace VNL_FastFood.Server.Controllers
             return result.Success ? Ok(result) : BadRequest(result);
         }
 
-        /// <summary>T? ch?i yêu c?u nh?p hàng</summary>
+        /// <summary>Tu choi yeu cau nhap hang</summary>
         [HttpPost("import-requests/{id}/reject")]
         public async Task<IActionResult> RejectImportRequest(int id, [FromBody] ProcessImportRequestRequest req)
         {
@@ -76,18 +76,49 @@ namespace VNL_FastFood.Server.Controllers
             return result.Success ? Ok(result) : BadRequest(result);
         }
 
+        /// <summary>Xac nhan da nhan hang thuc te</summary>
+        [HttpPost("import-requests/{id}/receive")]
+        public async Task<IActionResult> ConfirmReceipt(int id)
+        {
+            var result = await _service.ConfirmReceiptAsync(id);
+            return result.Success ? Ok(result) : BadRequest(result);
+        }
+
         // -- Transfer Requests ---------------------------------
 
-        /// <summary>Danh sách l?ch di?u ph?i nguyên li?u</summary>
+        /// <summary>Danh sach lich dieu phoi nguyen lieu</summary>
         [HttpGet("transfer-requests")]
         public async Task<IActionResult> GetTransferRequests()
             => Ok(await _service.GetTransferRequestsAsync());
 
-        /// <summary>T?o l?ch di?u ph?i nguyên li?u gi?a 2 chi nhánh</summary>
+        /// <summary>Tao lich dieu phoi nguyen lieu giua 2 chi nhanh</summary>
         [HttpPost("transfer-requests")]
         public async Task<IActionResult> CreateTransferRequest([FromBody] CreateTransferRequestRequest req)
         {
             var result = await _service.CreateTransferRequestAsync(req);
+            return result.Success ? Ok(result) : BadRequest(result);
+        }
+
+        /// <summary>Ma tran doi soat ton kho lien chi nhanh</summary>
+        [HttpGet("branch-inventory-matrix")]
+        public async Task<IActionResult> GetBranchInventoryMatrix()
+            => Ok(await _service.GetBranchInventoryMatrixAsync());
+
+        /// <summary>Chi nhanh nguon xac nhan xuat kho</summary>
+        [HttpPost("transfer-requests/{id}/dispatch")]
+        public async Task<IActionResult> DispatchTransfer(int id)
+        {
+            var branchId = User.FindFirst("branchId")?.Value ?? "";
+            var result = await _service.DispatchTransferRequestAsync(id, branchId);
+            return result.Success ? Ok(result) : BadRequest(result);
+        }
+
+        /// <summary>Chi nhanh nhan xac nhan da nhan hang</summary>
+        [HttpPost("transfer-requests/{id}/receive")]
+        public async Task<IActionResult> ReceiveTransfer(int id)
+        {
+            var branchId = User.FindFirst("branchId")?.Value ?? "";
+            var result = await _service.ReceiveTransferRequestAsync(id, branchId);
             return result.Success ? Ok(result) : BadRequest(result);
         }
     }

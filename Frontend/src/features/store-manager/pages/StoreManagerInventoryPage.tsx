@@ -7,13 +7,55 @@ import { formatDateTime, inventoryStatusBadge, inventoryStatusLabel } from '../u
 export function StoreManagerInventoryPage() {
   const inventory = useStoreManagerStore((state) => state.inventory);
   const importRequests = useStoreManagerStore((state) => state.importRequests);
+  const transferRequests = useStoreManagerStore((state) => state.transferRequests);
   const createImportRequest = useStoreManagerStore((state) => state.createImportRequest);
   const reportInventoryIssue = useStoreManagerStore((state) => state.reportInventoryIssue);
+  const confirmImportRequestReceived = useStoreManagerStore((state) => state.confirmImportRequestReceived);
+  const dispatchTransfer = useStoreManagerStore((state) => state.dispatchTransfer);
+  const receiveTransfer = useStoreManagerStore((state) => state.receiveTransfer);
+  const branch = useStoreManagerStore((state) => state.branch);
   const loading = useStoreManagerStore((s) => s.loading);
 
   const [status, setStatus] = useState<'all' | InventoryStatus>('all');
   const [form, setForm] = useState({ ingredientName: '', quantity: 0, unit: 'kg', reason: '' });
   const [submitting, setSubmitting] = useState(false);
+  const [confirming, setConfirming] = useState<string | null>(null);
+
+  const handleConfirmReceived = async (requestId: string) => {
+    if (!window.confirm('Xác nhận đã nhận hàng thực tế cho yêu cầu này?')) return;
+    setConfirming(requestId);
+    const ok = await confirmImportRequestReceived(requestId);
+    setConfirming(null);
+    if (!ok) {
+      window.alert('Xác nhận nhận hàng thất bại. Vui lòng thử lại.');
+    }
+  };
+
+  const handleDispatchTransfer = async (id: string) => {
+    if (!window.confirm('Xác nhận đã xuất hàng đi thực tế cho lịch điều phối này?')) return;
+    setConfirming(id);
+    const ok = await dispatchTransfer(id);
+    setConfirming(null);
+    if (!ok) {
+      window.alert('Xác nhận xuất kho thất bại. Vui lòng thử lại.');
+    }
+  };
+
+  const handleReceiveTransfer = async (id: string) => {
+    if (!window.confirm('Xác nhận đã nhận hàng thực tế cho lịch điều phối này?')) return;
+    setConfirming(id);
+    const ok = await receiveTransfer(id);
+    setConfirming(null);
+    if (!ok) {
+      window.alert('Xác nhận nhận hàng thất bại. Vui lòng thử lại.');
+    }
+  };
+
+  const relevantTransfers = useMemo(() => {
+    return transferRequests.filter(
+      (t) => t.fromBranchId === branch.id || t.toBranchId === branch.id
+    );
+  }, [transferRequests, branch.id]);
 
   const filteredInventory = useMemo(() => inventory.filter((item) => status === 'all' || item.status === status), [inventory, status]);
 
@@ -136,12 +178,90 @@ export function StoreManagerInventoryPage() {
             ) : (
               <div className="sm-list">
                 {importRequests.map((request) => (
-                  <div className="sm-list-item" key={request.id}>
-                    <p className="sm-list-item__title">{request.ingredientName} — {request.quantity} {request.unit}</p>
-                    <p className="sm-list-item__meta">{request.reason}<br />{formatDateTime(request.createdAt)}</p>
-                    <span className={request.status === 'pending' ? 'sm-badge sm-badge--yellow' : 'sm-badge sm-badge--green'}>{request.status === 'pending' ? 'Chờ xử lý' : request.status}</span>
+                  <div className="sm-list-item" key={request.id} style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                    <div style={{ flex: 1, minWidth: 200 }}>
+                      <p className="sm-list-item__title">{request.ingredientName} — {request.quantity} {request.unit}</p>
+                      <p className="sm-list-item__meta">{request.reason}<br />{formatDateTime(request.createdAt)}</p>
+                    </div>
+                    <span className={
+                      request.status === 'pending' ? 'sm-badge sm-badge--yellow'
+                        : request.status === 'approved' ? 'sm-badge sm-badge--blue'
+                        : request.status === 'rejected' ? 'sm-badge sm-badge--red'
+                        : 'sm-badge sm-badge--green'
+                    }>
+                      {request.status === 'pending' ? 'Chờ xử lý'
+                        : request.status === 'approved' ? 'Đã duyệt'
+                        : request.status === 'rejected' ? 'Từ chối'
+                        : 'Đã nhận hàng'}
+                    </span>
+                    {request.status === 'approved' && (
+                      <button
+                        className="sm-btn sm-btn--primary sm-btn--small"
+                        disabled={confirming === request.id}
+                        onClick={() => handleConfirmReceived(request.id)}
+                      >
+                        {confirming === request.id ? 'Đang xử lý...' : '📦 Xác nhận đã nhận hàng'}
+                      </button>
+                    )}
                   </div>
                 ))}
+              </div>
+            )}
+          </div>
+
+          <div style={{ marginTop: 22, borderTop: '1px solid #eee', paddingTop: 22 }}>
+            <p className="sm-eyebrow">Inter-branch transfers</p>
+            <h2 style={{ marginTop: 0 }}>Lịch điều phối liên chi nhánh</h2>
+            {relevantTransfers.length === 0 ? (
+              <p className="sm-muted">Không có lịch điều phối nào liên quan đến chi nhánh.</p>
+            ) : (
+              <div className="sm-list">
+                {relevantTransfers.map((request) => {
+                  const isSource = request.fromBranchId === branch.id;
+                  return (
+                    <div className="sm-list-item" key={request.id} style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                      <div style={{ flex: 1, minWidth: 200 }}>
+                        <p className="sm-list-item__title">
+                          {request.ingredientName} — {request.quantity} {request.unit}
+                        </p>
+                        <p className="sm-list-item__meta">
+                          {isSource ? `🚚 Xuất đi: ${request.toBranchName}` : `📥 Nhận từ: ${request.fromBranchName}`}
+                          <br />
+                          Ngày hẹn: {request.scheduledDate.slice(0, 10)}
+                        </p>
+                      </div>
+                      <span className={
+                        request.status === 'scheduled' ? 'sm-badge sm-badge--blue'
+                          : request.status === 'in_transit' ? 'sm-badge sm-badge--yellow'
+                          : request.status === 'completed' ? 'sm-badge sm-badge--green'
+                          : 'sm-badge sm-badge--red'
+                      }>
+                        {request.status === 'scheduled' ? 'Đã lên lịch'
+                          : request.status === 'in_transit' ? 'Đang giao'
+                          : request.status === 'completed' ? 'Hoàn tất'
+                          : 'Đã hủy'}
+                      </span>
+                      {isSource && request.status === 'scheduled' && (
+                        <button
+                          className="sm-btn sm-btn--primary sm-btn--small"
+                          disabled={confirming === request.id}
+                          onClick={() => handleDispatchTransfer(request.id)}
+                        >
+                          {confirming === request.id ? 'Đang xử lý...' : '🚚 Xác nhận xuất kho'}
+                        </button>
+                      )}
+                      {!isSource && request.status === 'in_transit' && (
+                        <button
+                          className="sm-btn sm-btn--primary sm-btn--small"
+                          disabled={confirming === request.id}
+                          onClick={() => handleReceiveTransfer(request.id)}
+                        >
+                          {confirming === request.id ? 'Đang xử lý...' : '📥 Xác nhận nhận hàng'}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>

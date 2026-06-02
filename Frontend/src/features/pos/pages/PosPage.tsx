@@ -11,6 +11,10 @@ import { OpenShiftModal } from '../modals/OpenShiftModal';
 
 type PosCategory = 'all' | ProductCategory;
 
+const formatCurrency = (v: number) => {
+  return `${new Intl.NumberFormat('vi-VN').format(Math.max(0, Math.round(v)))}đ`;
+};
+
 export function PosPage() {
   const {
     loading,
@@ -174,18 +178,168 @@ export function PosPage() {
           padding: isTabletLayout ? 14 : 18,
         }}
       >
+        {/* Header của trang POS */}
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 16,
+            marginBottom: 20,
+            borderBottom: '1px solid #F3F4F6',
+            paddingBottom: 18,
+            flexWrap: 'wrap',
+          }}
+        >
+          <div>
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                padding: '4px 10px',
+                borderRadius: 8,
+                background: '#FFF1C7',
+                color: '#9A6700',
+                fontWeight: 800,
+                fontSize: '0.75rem',
+                letterSpacing: '0.05em',
+                textTransform: 'uppercase',
+                marginBottom: 8,
+              }}
+            >
+              STORE SYSTEM
+            </span>
+            <h1
+              style={{
+                margin: 0,
+                fontSize: '1.9rem',
+                fontWeight: 900,
+                color: '#111827',
+                lineHeight: 1.2,
+              }}
+            >
+              VNL FastFood POS
+            </h1>
+            <p style={{ margin: '4px 0 0', color: '#6B7280', fontSize: '0.95rem' }}>
+              {currentShift ? `${currentShift.shiftName} • Tiền đầu ca: ${formatCurrency(currentShift.openingCash)}` : 'Chưa có ca làm việc'}
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '6px 14px',
+                borderRadius: 999,
+                background: isShiftOpen ? '#FFF1C7' : '#FEE2E2',
+                color: isShiftOpen ? '#9A6700' : '#DC2626',
+                fontWeight: 800,
+                fontSize: '0.88rem',
+              }}
+            >
+              <span
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: '50%',
+                  background: isShiftOpen ? '#D97706' : '#DC2626',
+                }}
+              />
+              {isShiftOpen ? 'Shift Open' : 'Shift Closed'}
+            </span>
+
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '6px 14px',
+                borderRadius: 999,
+                background: '#FEE2E2',
+                color: '#DC2626',
+                fontWeight: 800,
+                fontSize: '0.88rem',
+              }}
+            >
+              <span
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: '50%',
+                  background: '#DC2626',
+                }}
+              />
+              {orders.length} order đang mở
+            </span>
+
+            <button
+              type="button"
+              style={{
+                width: 42,
+                height: 42,
+                borderRadius: '50%',
+                border: 'none',
+                background: '#F3F4F6',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '1.1rem',
+                cursor: 'pointer',
+              }}
+              title="Thông báo"
+            >
+              🔔
+            </button>
+
+            <button
+              type="button"
+              style={{
+                width: 42,
+                height: 42,
+                borderRadius: '50%',
+                border: 'none',
+                background: '#F3F4F6',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '1.1rem',
+                cursor: 'pointer',
+              }}
+              title="Tài khoản"
+            >
+              👤
+            </button>
+          </div>
+        </div>
+
         <div
           style={{
             display: 'grid',
             gridTemplateColumns: isTabletLayout
               ? '1fr'
-              : '170px 1fr 360px',
+              : '320px 170px minmax(0, 1fr)',
             gap: 18,
             alignItems: 'start',
           }}
         >
+          {/* Panel đơn hàng */}
+          <div style={{ position: isTabletLayout ? 'static' : 'sticky', top: 20 }}>
+            <OrderPanel
+              order={activeOrder as any}
+              onUpdateGuests={() => {}}
+              onIncreaseItem={increaseItemQuantity}
+              onDecreaseItem={decreaseItemQuantity}
+              onRemoveItem={removeItemFromOrder}
+              onCheckout={() => setIsPaymentModalOpen(true)}
+              onClearPromotion={clearPromotion}
+              onRevertPoints={revertRedeemedPoints}
+            />
+          </div>
+
           {/* Sidebar danh mục */}
-          <div style={{ position: 'sticky', top: 20 }}>
+          <div style={{ position: isTabletLayout ? 'static' : 'sticky', top: 20 }}>
             <CategorySidebar
               activeCategory={activeCategory}
               onChangeCategory={setActiveCategory}
@@ -194,7 +348,7 @@ export function PosPage() {
           </div>
 
           {/* Grid sản phẩm + utility panel */}
-          <div>
+          <div style={{ minWidth: 0 }}>
             <ProductGrid
               products={filteredProducts}
               activeCategory={activeCategory}
@@ -215,18 +369,6 @@ export function PosPage() {
               onOrderUpdated={refreshOrder}
             />
           </div>
-
-          {/* Panel đơn hàng */}
-          <OrderPanel
-            order={activeOrder as any}
-            onUpdateGuests={() => {}}
-            onIncreaseItem={increaseItemQuantity}
-            onDecreaseItem={decreaseItemQuantity}
-            onRemoveItem={removeItemFromOrder}
-            onCheckout={() => setIsPaymentModalOpen(true)}
-            onClearPromotion={clearPromotion}
-            onRevertPoints={revertRedeemedPoints}
-          />
         </div>
       </div>
     </div>

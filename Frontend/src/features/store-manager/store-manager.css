@@ -174,7 +174,7 @@
 }
 
 .store-manager-content {
-  width: min(1440px, 100%);
+  width: 100%;
   padding: 28px;
   flex: 1;
 }
@@ -628,4 +628,95 @@
   .sm-page-heading {
     flex-direction: column;
   }
+}
+
+/* Column Chart styles */
+.sm-column-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 280px;
+  padding: 30px 10px 10px;
+  overflow: visible;
+  border-bottom: 2px solid #edf1f5;
+}
+
+.sm-column-chart__item {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  justify-content: flex-end;
+}
+
+.sm-column-chart__bar-wrap {
+  width: 100%;
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  position: relative;
+}
+
+.sm-column-chart__bar {
+  width: 55%;
+  max-width: 20px;
+  min-width: 6px;
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(180deg, #ff4b2b, #da291c);
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  cursor: pointer;
+  position: relative;
+}
+
+.sm-column-chart__bar:hover {
+  background: linear-gradient(180deg, #ffc72c, #ff4b2b);
+  transform: scaleY(1.05);
+  box-shadow: 0 4px 12px rgba(218, 41, 28, 0.3);
+}
+
+.sm-column-chart__tooltip {
+  position: absolute;
+  bottom: 100%;
+  background: #1e293b;
+  color: #fff;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(4px) translateX(-50%);
+  left: 50%;
+  transition: all 0.15s ease;
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.15);
+  z-index: 10;
+}
+
+.sm-column-chart__tooltip::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  margin-left: -5px;
+  border-width: 5px;
+  border-style: solid;
+  border-color: #1e293b transparent transparent transparent;
+}
+
+.sm-column-chart__bar-wrap:hover .sm-column-chart__tooltip {
+  opacity: 1;
+  transform: translateY(-8px) translateX(-50%);
+}
+
+.sm-column-chart__label {
+  font-size: 0.72rem;
+  color: #64748b;
+  font-weight: 800;
+  text-align: center;
+  white-space: nowrap;
 }

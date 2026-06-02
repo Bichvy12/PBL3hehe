@@ -88,12 +88,14 @@ export function importRequestStatusLabel(status: ImportRequestStatus) {
     pending: 'Chờ duyệt',
     approved: 'Đã duyệt',
     rejected: 'Từ chối',
+    completed: 'Đã nhận hàng',
   };
   return labels[status];
 }
 
 export function importRequestStatusBadge(status: ImportRequestStatus) {
-  if (status === 'approved') return 'sm-badge sm-badge--green';
+  if (status === 'completed') return 'sm-badge sm-badge--green';
+  if (status === 'approved') return 'sm-badge sm-badge--blue';
   if (status === 'rejected') return 'sm-badge sm-badge--red';
   return 'sm-badge sm-badge--yellow';
 }

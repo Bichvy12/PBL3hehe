@@ -1,24 +1,50 @@
-import { useMemo, useState } from 'react';
-import { onlineOrdersMockData as initialOnlineOrders } from '../data/onlineOrdersMockData';
+import { useMemo, useState, useEffect, useCallback } from 'react';
 import type { OnlineOrder } from '../../../types';
 import { OnlineOrderDetail } from '../components/OnlineOrderDetail';
 import { OnlineOrdersFilters } from '../components/OnlineOrderFilters';
 import { OnlineOrdersList } from '../components/OnlineOrdersList';
 import { RejectOrderModal } from '../modals/RejectOrderModal';
+import axiosClient from '../../../api/axiosClient';
+import { getStaffSession } from '../../store-manager/session';
 
 type OnlineOrderStatusFilter =
   | 'all'
   | OnlineOrder['status'];
 
 export function OnlineOrdersPage() {
-  const [orders, setOrders] = useState(initialOnlineOrders);
+  const [orders, setOrders] = useState<OnlineOrder[]>([]);
   const [activeStatus, setActiveStatus] =
     useState<OnlineOrderStatusFilter>('all');
   const [searchValue, setSearchValue] = useState('');
-  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(
-    initialOnlineOrders[0]?.id ?? null,
-  );
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [rejectingOrderId, setRejectingOrderId] = useState<string | null>(null);
+
+  const session = getStaffSession();
+  const branchId = session?.branchId || '';
+
+  const fetchOrders = useCallback(async () => {
+    try {
+      const res = await axiosClient.get('/Order/online', {
+        params: { storeId: branchId }
+      });
+      if (res.data) {
+        setOrders(res.data);
+        // If no order is selected yet, select the first one
+        setSelectedOrderId((prev) => {
+          if (prev) return prev;
+          return res.data[0]?.id || null;
+        });
+      }
+    } catch (error) {
+      console.error('Failed to load online orders', error);
+    }
+  }, [branchId]);
+
+  useEffect(() => {
+    fetchOrders();
+    const interval = setInterval(fetchOrders, 10000); // Poll every 10 seconds
+    return () => clearInterval(interval);
+  }, [fetchOrders]);
 
   const filteredOrders = useMemo(() => {
     const keyword = searchValue.trim().toLowerCase();
@@ -43,109 +69,52 @@ export function OnlineOrdersPage() {
     filteredOrders[0] ??
     null;
 
-  function acceptOrder(orderId: string) {
-    setOrders((prevOrders) =>
-      prevOrders.map((order) => {
-        if (order.id !== orderId) return order;
-        if (
-          order.status !== 'new' &&
-          order.status !== 'waiting-confirmation'
-        ) {
-          return order;
-        }
-
-        return {
-          ...order,
-          status: 'confirmed',
-          timeline: [
-            ...order.timeline,
-            {
-              id: `timeline-${Date.now()}`,
-              status: 'confirmed',
-              time: new Date().toISOString(),
-              actor: 'Nhân viên cửa hàng',
-            },
-          ],
-        };
-      }),
-    );
+  async function acceptOrder(orderId: string) {
+    try {
+      const res = await axiosClient.patch(`/Order/${orderId}/status`, { status: 'confirmed' });
+      if (res.data.ok) {
+        await fetchOrders();
+      }
+    } catch (error) {
+      console.error('Failed to accept order', error);
+    }
   }
 
+  async function advanceOrderStatus(orderId: string) {
+    const order = orders.find((o) => o.id === orderId);
+    if (!order) return;
 
-  function advanceOrderStatus(orderId: string) {
-    setOrders((prevOrders) =>
-      prevOrders.map((order) => {
-        if (order.id !== orderId) return order;
+    let nextStatus: string | null = null;
+    if (order.status === 'confirmed') {
+      nextStatus = 'preparing';
+    } else if (order.status === 'preparing') {
+      nextStatus = 'delivering';
+    } else if (order.status === 'delivering') {
+      nextStatus = 'completed';
+    }
 
-        let nextStatus: OnlineOrder['status'] | null = null;
+    if (!nextStatus) return;
 
-        if (order.status === 'confirmed') {
-          nextStatus = 'preparing';
-        } else if (order.status === 'preparing') {
-          nextStatus = order.type === 'delivery' ? 'delivering' : 'completed';
-        } else if (order.status === 'delivering') {
-          nextStatus = 'completed';
-        }
-
-        if (!nextStatus) {
-          return order;
-        }
-
-        return {
-          ...order,
-          status: nextStatus,
-          timeline: [
-            ...order.timeline,
-            {
-              id: `timeline-${Date.now()}`,
-              status: nextStatus,
-              time: new Date().toISOString(),
-              actor: 'Nhân viên cửa hàng',
-            },
-          ],
-        };
-      }),
-    );
+    try {
+      const res = await axiosClient.patch(`/Order/${orderId}/status`, { status: nextStatus });
+      if (res.data.ok) {
+        await fetchOrders();
+      }
+    } catch (error) {
+      console.error('Failed to advance order status', error);
+    }
   }
 
-  function confirmRejectOrder(payload: { reason: string; note: string }) {
+  async function confirmRejectOrder(payload: { reason: string; note: string }) {
     if (!rejectingOrderId) return;
-
-    setOrders((prevOrders) =>
-      prevOrders.map((order) => {
-        if (order.id !== rejectingOrderId) return order;
-        if (
-          order.status !== 'new' &&
-          order.status !== 'waiting-confirmation'
-        ) {
-          return order;
-        }
-
-        const nextPaymentStatus =
-          order.paymentMethod === 'prepaid-online'
-            ? 'refund-needed'
-            : order.paymentStatus;
-
-        return {
-          ...order,
-          status: 'rejected',
-          paymentStatus: nextPaymentStatus,
-          notes: payload.note
-            ? `${payload.reason} - ${payload.note}`
-            : payload.reason,
-          timeline: [
-            ...order.timeline,
-            {
-              id: `timeline-${Date.now()}`,
-              status: 'rejected',
-              time: new Date().toISOString(),
-              actor: `Nhân viên cửa hàng • ${payload.reason}`,
-            },
-          ],
-        };
-      }),
-    );
-
+    try {
+      const res = await axiosClient.patch(`/Order/${rejectingOrderId}/status`, { status: 'rejected' });
+      if (res.data.ok) {
+        await fetchOrders();
+      }
+    } catch (error) {
+      console.error('Failed to reject order', error);
+    }
     setRejectingOrderId(null);
   }
 

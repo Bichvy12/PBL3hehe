@@ -1,4 +1,4 @@
-﻿// features/operations-director/api/opsDirectorApi.ts
+// features/operations-director/api/opsDirectorApi.ts
 import axiosClient from '../../../api/axiosClient';
 
 // ==================== Types ====================
@@ -366,6 +366,10 @@ export const opsDirectorApi = {
 
   createTransferRequest: (data: CreateTransferRequestRequest) =>
     axiosClient.post<TransferRequest>('/Supply/transfer-requests', data),
+
+  getBranchInventoryMatrix: () =>
+    axiosClient.get<any>('/Supply/branch-inventory-matrix'),
+
 
   getSuppliers: () =>
     axiosClient.get<SupplierDto[]>('/OperationsCatalog/suppliers'),

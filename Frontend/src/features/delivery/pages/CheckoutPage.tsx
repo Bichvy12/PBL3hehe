@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { deliveryApi } from '../api/deliveryApi';
 import { DeliveryOrderFlowStepper } from '../components/order/DeliveryOrderFlowStepper';
 import {
   getDeliveryCartSummary,
@@ -19,6 +21,24 @@ export function CheckoutPage() {
   const decreaseCartItem = useDeliveryStore((state) => state.decreaseCartItem);
   const removeCartItem = useDeliveryStore((state) => state.removeCartItem);
   const markOrderReviewed = useDeliveryStore((state) => state.markOrderReviewed);
+
+  const [branches, setBranches] = useState<any[]>([]);
+  const selectedBranchId = useDeliveryStore((state) => state.selectedBranchId);
+  const setSelectedBranchId = useDeliveryStore((state) => state.setSelectedBranchId);
+
+  useEffect(() => {
+    deliveryApi.getBranches()
+      .then((res) => {
+        const activeBranches = res.data || [];
+        setBranches(activeBranches);
+        if (!selectedBranchId && activeBranches.length > 0) {
+          setSelectedBranchId(activeBranches[0].branchID);
+        }
+      })
+      .catch((err) => {
+        console.error('Failed to load branches', err);
+      });
+  }, [selectedBranchId, setSelectedBranchId]);
 
   if (!currentUser) {
     return <Navigate to="/delivery" replace />;
@@ -109,6 +129,43 @@ export function CheckoutPage() {
                 />
               </div>
             </div>
+
+            <div className="delivery-review-card" style={{ marginTop: 20 }}>
+              <div className="delivery-review-card__heading delivery-review-card__heading--tight">
+                <h2>Chọn Chi Nhánh Giao Hàng</h2>
+                <p>Đơn hàng sẽ được chuyển về chi nhánh này để chuẩn bị và giao đi.</p>
+              </div>
+
+              <div className="delivery-review-card__body">
+                {branches.length === 0 ? (
+                  <div style={{ color: '#6B7280' }}>Đang tải danh sách chi nhánh...</div>
+                ) : (
+                  <select
+                    value={selectedBranchId || ''}
+                    onChange={(e) => setSelectedBranchId(e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '14px 18px',
+                      borderRadius: '12px',
+                      border: '2px solid #E2E8F0',
+                      fontSize: '1.05rem',
+                      fontWeight: 600,
+                      background: '#FFFFFF',
+                      color: '#1C1C1C',
+                      outline: 'none',
+                      cursor: 'pointer',
+                      transition: 'border-color 0.2s',
+                    }}
+                  >
+                    {branches.map((b) => (
+                      <option key={b.branchID} value={b.branchID}>
+                        {b.name} — {b.address}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            </div>
           </section>
 
           <aside className="delivery-review-summary">
@@ -151,11 +208,11 @@ export function CheckoutPage() {
                 </div>
               </div>
 
-
               <div className="delivery-review-summary__actions">
                 <button
                   type="button"
                   className="delivery-primary-button delivery-primary-button--full delivery-primary-button--mc"
+                  disabled={!selectedBranchId}
                   onClick={() => {
                     markOrderReviewed();
                     navigate('/delivery/payment');

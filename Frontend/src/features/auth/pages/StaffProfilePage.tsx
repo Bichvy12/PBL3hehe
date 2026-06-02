@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { clearStaffSession, getStaffSession, isOperationsDirectorRole, isStoreManagerRole, saveStaffSession } from '../../store-manager/session';
 import { formatStaffRole, useStaffAuthStore } from '../store/staffAuthStore';
+import { usePosApi } from '../../../lib/usePosApi';
 import '../../store-manager/store-manager.css';
 
 export function StaffProfilePage() {
@@ -9,6 +10,7 @@ export function StaffProfilePage() {
   const session = getStaffSession();
   const accounts = useStaffAuthStore((state) => state.accounts);
   const updateStaffAccountProfile = useStaffAuthStore((state) => state.updateStaffAccountProfile);
+  const { isShiftOpen } = usePosApi();
 
   const account = useMemo(() => {
     if (!session) return null;
@@ -50,6 +52,11 @@ export function StaffProfilePage() {
       : '/staff/pos';
 
   const handleLogout = () => {
+    if (isShiftOpen) {
+      window.alert('Ca làm việc của bạn đang mở. Vui lòng đóng ca trước khi đăng xuất.');
+      navigate('/staff/shifts');
+      return;
+    }
     clearStaffSession();
     navigate('/staff/login');
   };

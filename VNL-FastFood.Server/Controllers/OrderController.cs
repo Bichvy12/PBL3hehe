@@ -47,6 +47,14 @@ namespace VNL_FastFood.Server.Controllers
                 .Where(s => s.Status == "open")
                 .FirstOrDefaultAsync();
 
+            string? storeId = null;
+            if (activeShift != null)
+            {
+                var cashierUser = await _context.Users
+                    .FirstOrDefaultAsync(u => u.PhoneNumber == activeShift.CashierPhone);
+                storeId = cashierUser?.StoreID;
+            }
+
             var order = new Order
             {
                 OrderCode = $"ORD{DateTime.Now:yyMMddHHmmss}",
@@ -54,6 +62,7 @@ namespace VNL_FastFood.Server.Controllers
                 Status = "pending",
                 ShiftID = activeShift?.ShiftID,
                 CashierPhone = activeShift?.CashierPhone,
+                StoreID = storeId,
                 CreatedAt = DateTime.Now,
                 PaymentMethod = "cash"
             };
@@ -299,6 +308,26 @@ namespace VNL_FastFood.Server.Controllers
             order.ChangeAmount = req.ReceivedAmount - order.Total;
             order.PaidAt = DateTime.Now;
 
+            // Gắn đơn hàng vào ca đang mở hiện tại nếu là đơn POS
+            if (order.OrderType == "pos")
+            {
+                var activeShift = await _context.Shifts
+                    .Where(s => s.Status == "open")
+                    .FirstOrDefaultAsync();
+                if (activeShift != null)
+                {
+                    order.ShiftID = activeShift.ShiftID;
+                    order.CashierPhone = activeShift.CashierPhone;
+                    
+                    var cashierUser = await _context.Users
+                        .FirstOrDefaultAsync(u => u.PhoneNumber == activeShift.CashierPhone);
+                    if (cashierUser != null)
+                    {
+                        order.StoreID = cashierUser.StoreID;
+                    }
+                }
+            }
+
             // Xử lý điểm thành viên
             if (!string.IsNullOrEmpty(order.CustomerPhone))
             {
@@ -318,6 +347,9 @@ namespace VNL_FastFood.Server.Controllers
             }
 
             await _context.SaveChangesAsync();
+
+            // === TRỪ KHO CHI NHÁNH SAU THANH TOÁN ===
+            await DeductBranchInventory(order);
 
             var updated = await _context.Orders.Include(o => o.Items).FirstAsync(o => o.OrderID == orderId);
             var dto = await MapToDto(updated);
@@ -341,7 +373,9 @@ namespace VNL_FastFood.Server.Controllers
                 Note = req.Note,
                 ShippingFee = req.ShippingFee,
                 CreatedAt = DateTime.Now,
-                PaymentMethod = "cod"
+                PaymentMethod = string.IsNullOrEmpty(req.PaymentMethod) ? "cod" : req.PaymentMethod,
+                StoreID = req.StoreID,
+                DeliveryAddress = req.DeliveryAddress
             };
 
             decimal subtotal = 0;
@@ -370,6 +404,9 @@ namespace VNL_FastFood.Server.Controllers
 
             _context.Orders.Add(order);
             await _context.SaveChangesAsync();
+
+            // === TRỪ KHO CHI NHÁNH SAU ĐẶT HÀNG DELIVERY ===
+            await DeductBranchInventory(order);
 
             var dto = await MapToDto(order);
             return Ok(new { ok = true, message = "Đặt hàng delivery thành công!", order = dto });
@@ -422,14 +459,41 @@ namespace VNL_FastFood.Server.Controllers
             var order = await _context.Orders.Include(o => o.Items).FirstOrDefaultAsync(o => o.OrderID == orderId);
             if (order == null) return NotFound(new { ok = false, message = "Không tìm thấy đơn hàng." });
 
-            if (order.Status == "completed")
+            if (order.PaidAt.HasValue)
                 return Ok(new { ok = true, message = "Đơn hàng này đã được thanh toán trước đó.", order = await MapToDto(order) });
 
-            order.Status = "completed";
+            if (order.OrderType == "delivery")
+            {
+                order.Status = "placed";
+            }
+            else
+            {
+                order.Status = "completed";
+            }
             order.PaymentMethod = req.PaymentMethod;
             order.ReceivedAmount = req.ReceivedAmount;
             order.ChangeAmount = req.ReceivedAmount - order.Total;
             order.PaidAt = DateTime.Now;
+
+            // Gắn đơn hàng vào ca đang mở hiện tại nếu là đơn POS
+            if (order.OrderType == "pos")
+            {
+                var activeShift = await _context.Shifts
+                    .Where(s => s.Status == "open")
+                    .FirstOrDefaultAsync();
+                if (activeShift != null)
+                {
+                    order.ShiftID = activeShift.ShiftID;
+                    order.CashierPhone = activeShift.CashierPhone;
+                    
+                    var cashierUser = await _context.Users
+                        .FirstOrDefaultAsync(u => u.PhoneNumber == activeShift.CashierPhone);
+                    if (cashierUser != null)
+                    {
+                        order.StoreID = cashierUser.StoreID;
+                    }
+                }
+            }
 
             // Xử lý điểm thành viên
             if (!string.IsNullOrEmpty(order.CustomerPhone))
@@ -451,6 +515,9 @@ namespace VNL_FastFood.Server.Controllers
 
             await _context.SaveChangesAsync();
 
+            // === TRỪ KHO CHI NHÁNH SAU THANH TOÁN GIẢ LẬP ===
+            await DeductBranchInventory(order);
+
             var dto = await MapToDto(order);
             return Ok(new { ok = true, message = "Thanh toán giả lập thành công!", order = dto });
         }
@@ -464,7 +531,12 @@ namespace VNL_FastFood.Server.Controllers
         {
             var order = await _context.Orders.FindAsync(orderId);
             if (order == null) return NotFound(new { ok = false, message = "Đơn hàng không tồn tại." });
-            return Ok(new { ok = true, status = order.Status });
+            return Ok(new { 
+                ok = true, 
+                status = order.Status, 
+                isPaid = order.PaidAt.HasValue, 
+                paymentMethod = order.PaymentMethod 
+            });
         }
 
         // ========================================================
@@ -483,6 +555,125 @@ namespace VNL_FastFood.Server.Controllers
         }
 
         // ========================================================
+        // 17b. LẤY DANH SÁCH CHI NHÁNH HOẠT ĐỘNG (KHÔNG CẦN LOGIN)
+        // ========================================================
+        [AllowAnonymous]
+        [HttpGet("branches")]
+        public async Task<IActionResult> GetActiveBranches()
+        {
+            var branches = await _context.Branches
+                .Where(b => b.Status == "active")
+                .Select(b => new {
+                    branchID = b.BranchID,
+                    name = b.Name,
+                    address = b.Address,
+                    city = b.City,
+                    phone = b.Phone
+                })
+                .ToListAsync();
+            return Ok(branches);
+        }
+
+        // ========================================================
+        // 17c. LẤY DANH SÁCH ĐƠN ONLINE (DÀNH CHO NHÂN VIÊN CHI NHÁNH)
+        // ========================================================
+        [HttpGet("online")]
+        public async Task<IActionResult> GetOnlineOrders([FromQuery] string? storeId = null)
+        {
+            var query = _context.Orders
+                .Include(o => o.Items)
+                .Where(o => o.OrderType == "delivery");
+
+            if (!string.IsNullOrEmpty(storeId))
+            {
+                query = query.Where(o => o.StoreID == storeId);
+            }
+
+            var orders = await query.OrderByDescending(o => o.CreatedAt).ToListAsync();
+            
+            var result = orders.Select(order => new {
+                id = order.OrderID.ToString(),
+                code = order.OrderCode,
+                customerName = order.CustomerName ?? "Khách vãng lai",
+                customerPhone = order.CustomerPhone ?? "",
+                address = order.Note ?? "Giao hàng tận nơi",
+                type = "delivery",
+                channel = "Website",
+                paymentMethod = order.PaymentMethod == "transfer" ? "prepaid-online" : "cash",
+                paymentStatus = order.PaidAt.HasValue ? "paid" : "unpaid",
+                status = MapDbStatusToOnlineStatus(order.Status),
+                subtotal = order.Subtotal,
+                discount = order.PromotionDiscount + order.LoyaltyDiscount,
+                shippingFee = order.ShippingFee,
+                total = order.Total,
+                items = order.Items.Select(i => new {
+                    id = i.OrderItemID.ToString(),
+                    productId = $"dm-{i.DishID}",
+                    name = i.DishName,
+                    image = "/images/placeholder.png",
+                    unitPrice = i.UnitPrice,
+                    quantity = i.Quantity
+                }).ToList(),
+                createdAt = order.CreatedAt.ToString("yyyy-MM-ddTHH:mm:ss.fffZ"),
+                timeline = new[] {
+                    new {
+                        id = $"t-{order.OrderID}-1",
+                        status = "new",
+                        time = order.CreatedAt.ToString("yyyy-MM-ddTHH:mm:ss.fffZ"),
+                        actor = "System"
+                    }
+                }
+            }).ToList();
+
+            return Ok(result);
+        }
+
+        private static string MapDbStatusToOnlineStatus(string dbStatus)
+        {
+            return dbStatus.ToLower() switch
+            {
+                "placed" => "new",
+                "confirmed" => "confirmed",
+                "preparing" => "preparing",
+                "delivering" => "delivering",
+                "completed" => "completed",
+                "rejected" => "rejected",
+                _ => dbStatus.ToLower()
+            };
+        }
+
+        // ========================================================
+        // 17d. CẬP NHẬT TRẠNG THÁI ĐƠN HÀNG ONLINE
+        // ========================================================
+        [HttpPatch("{orderId}/status")]
+        public async Task<IActionResult> UpdateOnlineOrderStatus(int orderId, [FromBody] UpdateOrderStatusRequest req)
+        {
+            var order = await _context.Orders.FindAsync(orderId);
+            if (order == null) return NotFound(new { ok = false, message = "Không tìm thấy đơn hàng." });
+
+            string newStatus = req.Status.ToLower();
+            if (newStatus == "new" || newStatus == "waiting-confirmation")
+            {
+                newStatus = "placed";
+            }
+
+            order.Status = newStatus;
+
+            if (newStatus == "completed")
+            {
+                if (!order.PaidAt.HasValue)
+                {
+                    order.PaidAt = DateTime.Now;
+                    order.ReceivedAmount = order.Total;
+                    order.ChangeAmount = 0;
+                }
+            }
+
+            await _context.SaveChangesAsync();
+            return Ok(new { ok = true, message = "Cập nhật trạng thái đơn hàng thành công." });
+        }
+
+        // ========================================================
         // HÀM TÍNH TOÁN LẠI ĐƠN HÀNG
         // ========================================================
         private void RecalculateOrder(Order order)
@@ -492,6 +683,78 @@ namespace VNL_FastFood.Server.Controllers
             order.Total = order.Subtotal + order.VatAmount + order.ShippingFee
                         - order.PromotionDiscount - order.LoyaltyDiscount;
             if (order.Total < 0) order.Total = 0;
+        }
+
+        // ========================================================
+        // TRỪ TỒN KHO CHI NHÁNH THEO BOM
+        // ========================================================
+        private async Task DeductBranchInventory(Order order)
+        {
+            var branchId = order.StoreID;
+
+            // Lấy StoreID từ Shift nếu order.StoreID null
+            if (string.IsNullOrEmpty(branchId) && order.ShiftID.HasValue)
+            {
+                var shift = await _context.Shifts.FindAsync(order.ShiftID.Value);
+                if (shift != null)
+                {
+                    var cashierUser = await _context.Users.FirstOrDefaultAsync(u => u.PhoneNumber == shift.CashierPhone);
+                    branchId = cashierUser?.StoreID;
+                }
+            }
+            if (string.IsNullOrEmpty(branchId)) return;
+
+            var items = order.Items?.ToList();
+            if (items == null || items.Count == 0) return;
+
+            foreach (var item in items)
+            {
+                // Tìm MasterMenuItem tương ứng qua tên món
+                var dishName = item.DishName;
+                if (string.IsNullOrEmpty(dishName))
+                {
+                    var dish = await _context.Dishes.FindAsync(item.DishID);
+                    dishName = dish?.DishName;
+                }
+                if (string.IsNullOrEmpty(dishName)) continue;
+
+                var masterItem = await _context.MasterMenuItems
+                    .FirstOrDefaultAsync(m => m.Name == dishName);
+                if (masterItem == null) continue;
+
+                // Lấy BOM lines
+                var bomLines = await _context.BomLines
+                    .Where(b => b.MasterMenuItemID == masterItem.MasterMenuItemID)
+                    .ToListAsync();
+
+                foreach (var bom in bomLines)
+                {
+                    // Tính lượng tiêu hao: Quantity * BOM.Quantity * (1 + WastageRate/100)
+                    decimal usage = item.Quantity * bom.Quantity * (1 + bom.WastageRate / 100m);
+
+                    var inv = await _context.BranchInventories
+                        .FirstOrDefaultAsync(bi => bi.BranchID == branchId && bi.IngredientID == bom.IngredientID);
+
+                    if (inv != null)
+                    {
+                        inv.Quantity -= usage;
+                        inv.UpdatedAt = DateTime.Now;
+                    }
+                    else
+                    {
+                        // Tạo mới với số lượng âm (cảnh báo sẽ hiển thị trên dashboard)
+                        _context.BranchInventories.Add(new BranchInventory
+                        {
+                            BranchID = branchId,
+                            IngredientID = bom.IngredientID,
+                            Quantity = -usage,
+                            UpdatedAt = DateTime.Now
+                        });
+                    }
+                }
+            }
+
+            await _context.SaveChangesAsync();
         }
 
         private string BuildImageUrl(string imagePath)
@@ -539,6 +802,7 @@ namespace VNL_FastFood.Server.Controllers
                     ? (await _context.Promotions.FindAsync(order.PromotionID.Value))?.Title 
                     : null,
                 Note = order.Note,
+                DeliveryAddress = order.DeliveryAddress,
                 ShiftID = order.ShiftID,
                 CashierPhone = order.CashierPhone,
                 CreatedAt = order.CreatedAt,
@@ -581,7 +845,15 @@ namespace VNL_FastFood.Server.Controllers
         public string? CustomerName { get; set; }
         public string? Note { get; set; }
         public decimal ShippingFee { get; set; }
+        public string? PaymentMethod { get; set; }
+        public string? StoreID { get; set; }
+        public string? DeliveryAddress { get; set; }
         public List<DeliveryOrderItemRequest> Items { get; set; } = new();
+    }
+
+    public class UpdateOrderStatusRequest
+    {
+        public string Status { get; set; } = string.Empty;
     }
 
     public class DeliveryOrderItemRequest

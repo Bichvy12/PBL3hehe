@@ -25,6 +25,14 @@ namespace VNL_FastFood.Server.Controllers
         public async Task<IActionResult> GetHistory()
             => Ok(await _service.GetShiftHistoryAsync());
 
+        [HttpGet("{id}/stats")]
+        public async Task<IActionResult> GetStats(int id)
+        {
+            var stats = await _service.GetShiftStatsAsync(id);
+            if (stats == null) return NotFound(new { success = false, message = "Không tìm thấy thống kê ca làm việc." });
+            return Ok(stats);
+        }
+
         [HttpPost("open")]
         public async Task<IActionResult> Open([FromBody] OpenShiftRequest req)
         {

@@ -57,6 +57,8 @@ interface OperationsDirectorState {
   pricingPolicies: PricingPolicy[];
   processPolicies: ProcessPolicy[];
   menuSync: MenuSyncState;
+  branchInventoryMatrix: { branches: any[]; matrix: any[] };
+  fetchBranchInventoryMatrix: () => Promise<void>;
 
   hydrateFromApi: () => Promise<void>;
   fetchDashboardSummary: () => Promise<void>;
@@ -135,6 +137,7 @@ export const useOperationsDirectorStore = create<OperationsDirectorState>((set, 
   processPolicies: [],
   menuSync: { status: 'idle', affectedBranches: 0 },
   categories: [],
+  branchInventoryMatrix: { branches: [], matrix: [] },
 
   fetchBranches: async () => {
     try {
@@ -243,7 +246,17 @@ export const useOperationsDirectorStore = create<OperationsDirectorState>((set, 
       store.fetchSupplyData(),
       store.fetchOperationsCatalog(),
       store.fetchCategories(),
+      store.fetchBranchInventoryMatrix(),
     ]);
+  },
+
+  fetchBranchInventoryMatrix: async () => {
+    try {
+      const res = await opsDirectorApi.getBranchInventoryMatrix();
+      set({ branchInventoryMatrix: res.data || { branches: [], matrix: [] } });
+    } catch (error) {
+      console.warn('Không tải được ma trận tồn kho liên chi nhánh:', error);
+    }
   },
 
   addBranch: async (payload) => {

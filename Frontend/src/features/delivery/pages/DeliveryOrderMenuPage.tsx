@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { deliveryApi } from '../api/deliveryApi';
 import { DeliveryOrderSummaryPanel } from '../components/cart/DeliveryOrderSummaryPanel';
 import { DeliveryMenuProductCard } from '../components/menu/DeliveryMenuProductCard';
 import { DeliveryOrderFlowStepper } from '../components/order/DeliveryOrderFlowStepper';
@@ -38,6 +39,24 @@ export function DeliveryOrderMenuPage() {
   const toggleFavorite = useDeliveryStore((state) => state.toggleFavorite);
   const categories = useDeliveryStore((state) => state.categories);
   const menuItems = useDeliveryStore((state) => state.menuItems);
+
+  const [branches, setBranches] = useState<any[]>([]);
+  const selectedBranchId = useDeliveryStore((state) => state.selectedBranchId);
+  const setSelectedBranchId = useDeliveryStore((state) => state.setSelectedBranchId);
+
+  useEffect(() => {
+    deliveryApi.getBranches()
+      .then((res) => {
+        const activeBranches = res.data || [];
+        setBranches(activeBranches);
+        if (!selectedBranchId && activeBranches.length > 0) {
+          setSelectedBranchId(activeBranches[0].branchID);
+        }
+      })
+      .catch((err) => {
+        console.error('Failed to load branches', err);
+      });
+  }, [selectedBranchId, setSelectedBranchId]);
 
   useEffect(() => {
     const toastMessage = (location.state as { toastMessage?: string } | null)?.toastMessage;
@@ -90,22 +109,42 @@ export function DeliveryOrderMenuPage() {
         <div className="delivery-page-shell__topbar delivery-page-shell__topbar--stacked">
           <DeliveryOrderFlowStepper stage={2} />
 
-          <div className="delivery-address-chip">
-            <strong>Delivery Address</strong>
-            <select
-              className="delivery-address-chip__select"
-              value={selectedAddress?.id ?? ''}
-              onChange={(event) => setSelectedAddress(event.target.value)}
-              disabled={userAddresses.length === 0}
-            >
-              {userAddresses.length === 0 ? <option value="">Chưa có địa chỉ</option> : null}
-              {userAddresses.map((address) => (
-                <option key={address.id} value={address.id}>
-                  {address.label} - {address.houseNumber} {address.street}
-                </option>
-              ))}
-            </select>
-            <span>{deliveryTimeLabel}</span>
+          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', width: '100%' }}>
+            <div className="delivery-address-chip" style={{ flex: '1 1 auto' }}>
+              <strong>Delivery Address</strong>
+              <select
+                className="delivery-address-chip__select"
+                value={selectedAddress?.id ?? ''}
+                onChange={(event) => setSelectedAddress(event.target.value)}
+                disabled={userAddresses.length === 0}
+              >
+                {userAddresses.length === 0 ? <option value="">Chưa có địa chỉ</option> : null}
+                {userAddresses.map((address) => (
+                  <option key={address.id} value={address.id}>
+                    {address.label} - {address.houseNumber} {address.street}
+                  </option>
+                ))}
+              </select>
+              <span>{deliveryTimeLabel}</span>
+            </div>
+
+            <div className="delivery-address-chip" style={{ flex: '1 1 auto' }}>
+              <strong>Chi Nhánh</strong>
+              <select
+                className="delivery-address-chip__select"
+                value={selectedBranchId || ''}
+                onChange={(event) => setSelectedBranchId(event.target.value)}
+                disabled={branches.length === 0}
+              >
+                {branches.length === 0 ? <option value="">Đang tải chi nhánh...</option> : null}
+                {branches.map((b) => (
+                  <option key={b.branchID} value={b.branchID}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+              <span>Vận chuyển từ chi nhánh</span>
+            </div>
           </div>
         </div>
 

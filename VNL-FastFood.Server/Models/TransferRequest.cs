@@ -36,7 +36,7 @@ namespace VNL_FastFood.Server.Models
 
         public DateTime ScheduledDate { get; set; }
 
-        // "scheduled" | "completed" | "cancelled"
+        // "scheduled" | "in_transit" | "completed" | "cancelled"
         [StringLength(20)]
         public string Status { get; set; } = "scheduled";
 

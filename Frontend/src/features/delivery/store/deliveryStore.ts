@@ -91,6 +91,7 @@ export interface DeliveryStoreState {
   signInError: string;
   signInRedirectPath: string | null;
   reviewReady: boolean;
+  selectedBranchId: string | null;
   
   // Dynamic API state
   menuItems: DeliveryMenuItem[];
@@ -116,6 +117,7 @@ export interface DeliveryStoreState {
   setSelectedAddress: (addressId: string) => void;
   setSelectedPaymentMethod: (method: DeliveryPaymentMethod) => void;
   setDeliveryTimeLabel: (value: string) => void;
+  setSelectedBranchId: (id: string | null) => void;
   addToCart: (menuItemId: string) => void;
   increaseCartItem: (menuItemId: string) => void;
   decreaseCartItem: (menuItemId: string) => void;
@@ -195,7 +197,14 @@ function hydrateDefaultAddress(customerId: string | null) {
 }
 
 function createOrderFromCart(state: Pick<DeliveryStoreState, 'cartItems' | 'selectedAddressId' | 'appliedCouponCode' | 'currentCustomerId' | 'selectedPaymentMethod' | 'orders' | 'addresses' | 'deliveryInstructions'>) {
-  if (!state.currentCustomerId || !state.selectedAddressId || state.cartItems.length === 0) return null;
+  if (!state.currentCustomerId || !state.selectedAddressId || state.cartItems.length === 0) {
+    console.warn("createOrderFromCart failed due to missing state:", {
+      currentCustomerId: state.currentCustomerId,
+      selectedAddressId: state.selectedAddressId,
+      cartItemsCount: state.cartItems.length
+    });
+    return null;
+  }
   const selectedAddress = state.addresses.find((address) => address.id === state.selectedAddressId) ?? null;
   const summary = calculateCartSummary(state.cartItems, state.appliedCouponCode);
   const nextNumber = 1000 + state.orders.length + 1;
@@ -227,6 +236,7 @@ function createOrderFromCart(state: Pick<DeliveryStoreState, 'cartItems' | 'sele
       note: item.note,
     })),
     deliveryInstructions: state.deliveryInstructions || undefined,
+    deliveryAddress: selectedAddress ? `${selectedAddress.houseNumber} ${selectedAddress.street}, ${selectedAddress.ward}, ${selectedAddress.city}` : undefined,
     timeline: [
       { id: `dot-${Date.now()}-1`, status: 'placed', time: placedAt, actor: 'Customer', note: 'Đơn hàng vừa được tạo.' },
     ],
@@ -245,7 +255,7 @@ export const useDeliveryStore = create<DeliveryStoreState>()(
       selectedCategory: 'promotions',
       currentCustomerId: null,
       selectedAddressId: null,
-      selectedPaymentMethod: 'card',
+      selectedPaymentMethod: 'cash',
       deliveryTimeLabel: 'ASAP',
       appliedCouponCode: null,
       deliveryInstructions: '',
@@ -253,6 +263,7 @@ export const useDeliveryStore = create<DeliveryStoreState>()(
       signInError: '',
       signInRedirectPath: null,
       reviewReady: false,
+      selectedBranchId: null,
 
       // Initial fallbacks
       menuItems: deliveryMenuItems,
@@ -344,6 +355,7 @@ export const useDeliveryStore = create<DeliveryStoreState>()(
               placedAt,
               estimatedDeliveryTime: '25 - 35 phút',
               items,
+              deliveryAddress: o.deliveryAddress || undefined,
               timeline
             };
           });
@@ -464,6 +476,7 @@ export const useDeliveryStore = create<DeliveryStoreState>()(
       setSelectedAddress: (addressId) => { const selectedAddress = get().addresses.find((address) => address.id === addressId) ?? null; set({ selectedAddressId: addressId, deliveryTimeLabel: formatEtaFromAddress(selectedAddress) }); },
       setSelectedPaymentMethod: (selectedPaymentMethod) => set({ selectedPaymentMethod }),
       setDeliveryTimeLabel: (deliveryTimeLabel) => set({ deliveryTimeLabel }),
+      setSelectedBranchId: (selectedBranchId) => set({ selectedBranchId }),
 
       addToCart: (menuItemId) => {
         const menuItem = findMenuItem(menuItemId, get().menuItems);
@@ -630,6 +643,10 @@ export const useDeliveryStore = create<DeliveryStoreState>()(
         
         try {
           const currentUser = get().accounts.find(a => a.id === get().currentCustomerId);
+          const currentAddress = get().addresses.find(a => a.id === get().selectedAddressId);
+          const addressStr = currentAddress 
+            ? `${currentAddress.houseNumber} ${currentAddress.street}, ${currentAddress.ward}, ${currentAddress.city}`
+            : '';
           const summary = calculateCartSummary(get().cartItems, get().appliedCouponCode);
           
           const payload = {
@@ -637,6 +654,9 @@ export const useDeliveryStore = create<DeliveryStoreState>()(
             customerName: currentUser?.fullName || '',
             note: get().deliveryInstructions || '',
             shippingFee: summary.deliveryCharge,
+            paymentMethod: get().selectedPaymentMethod,
+            storeID: get().selectedBranchId,
+            deliveryAddress: addressStr,
             items: get().cartItems.map((item) => ({
               dishID: parseInt(item.menuItemId.replace('dm-', '')) || 0,
               quantity: item.quantity
@@ -676,16 +696,23 @@ export const useDeliveryStore = create<DeliveryStoreState>()(
                 note: item.note,
               })),
               deliveryInstructions: get().deliveryInstructions || undefined,
+              deliveryAddress: dbOrder.deliveryAddress || addressStr || undefined,
               timeline
             };
             
-            set((state) => ({ 
-              orders: [realOrder, ...state.orders], 
-              cartItems: [], 
-              appliedCouponCode: null, 
-              deliveryInstructions: '', 
-              reviewReady: false 
-            }));
+            if (get().selectedPaymentMethod !== 'transfer') {
+              set((state) => ({ 
+                orders: [realOrder, ...state.orders], 
+                cartItems: [], 
+                appliedCouponCode: null, 
+                deliveryInstructions: '', 
+                reviewReady: false 
+              }));
+            } else {
+              set((state) => ({ 
+                orders: [realOrder, ...state.orders]
+              }));
+            }
             return realOrder;
           }
         } catch (error) { 
@@ -693,7 +720,11 @@ export const useDeliveryStore = create<DeliveryStoreState>()(
         }
         
         // Local Fallback
-        set((state) => ({ orders: [nextOrder, ...state.orders], cartItems: [], appliedCouponCode: null, deliveryInstructions: '', reviewReady: false }));
+        if (get().selectedPaymentMethod !== 'transfer') {
+          set((state) => ({ orders: [nextOrder, ...state.orders], cartItems: [], appliedCouponCode: null, deliveryInstructions: '', reviewReady: false }));
+        } else {
+          set((state) => ({ orders: [nextOrder, ...state.orders] }));
+        }
         return nextOrder;
       },
 
@@ -761,6 +792,7 @@ export const useDeliveryStore = create<DeliveryStoreState>()(
               estimatedDeliveryTime: '25 - 35 phút',
               items,
               deliveryInstructions: dbOrder.note || undefined,
+              deliveryAddress: dbOrder.deliveryAddress || undefined,
               timeline
             };
             

@@ -64,6 +64,12 @@ namespace VNL_FastFood.Server.Models
         [StringLength(20)]
         public string? CashierPhone { get; set; }
 
+        [StringLength(20)]
+        public string? StoreID { get; set; }
+
+        [StringLength(500)]
+        public string? DeliveryAddress { get; set; }
+
         public DateTime CreatedAt { get; set; } = DateTime.Now;
         public DateTime? PaidAt { get; set; }
 

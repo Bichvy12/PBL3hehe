@@ -198,11 +198,23 @@ export function usePosApi() {
     setOrder(apiOrder ? mapOrder(apiOrder) : null);
   }, [setOrder]);
 
+  const reloadDishes = useCallback(async () => {
+    try {
+      const dishes = await dishApi.getAll();
+      setProducts(dishes.map(mapDish));
+    } catch (e) {
+      console.error('Lỗi khi tải lại danh sách món ăn:', e);
+    }
+  }, [setProducts]);
+
   const refreshOrder = useCallback(async () => {
-    const active = await orderApi.getActive();
+    const [active] = await Promise.all([
+      orderApi.getActive(),
+      reloadDishes(),
+    ]);
     applyOrder(active);
     return active ? mapOrder(active) : null;
-  }, [applyOrder]);
+  }, [applyOrder, reloadDishes]);
 
   const ensurePendingOrder = useCallback(async (): Promise<PosOrder | null> => {
     const active = await orderApi.getActive();
@@ -466,9 +478,10 @@ export function usePosApi() {
       // Tạo đơn hàng mới cho thu ngân tiếp tục bán
       const next = await orderApi.create();
       applyOrder(next);
+      await reloadDishes();
       return completed;
     },
-    [order, applyOrder],
+    [order, applyOrder, reloadDishes],
   );
 
   return {

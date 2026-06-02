@@ -17,6 +17,11 @@ function defaultTo(): string {
   return toDateStr(new Date());
 }
 
+function formatDisplayDate(dateStr: string): string {
+  const parts = dateStr.split('-');
+  return parts.length === 3 ? `${parts[2]}-${parts[1]}-${parts[0]}` : dateStr;
+}
+
 export function StoreManagerAnalyticsPage() {
   const revenueData = useStoreManagerStore((s) => s.revenueData);
   const topDishes = useStoreManagerStore((s) => s.topDishes);
@@ -92,18 +97,37 @@ export function StoreManagerAnalyticsPage() {
                 <p className="sm-eyebrow">Daily revenue</p>
                 <h2 style={{ margin: 0 }}>Doanh thu theo ngày</h2>
               </div>
-              <span className="sm-badge sm-badge--gray">{from} → {to}</span>
+              <span className="sm-badge sm-badge--gray">{formatDisplayDate(from)} → {formatDisplayDate(to)}</span>
             </div>
             {dailyRevenue.length > 0 ? (
-              <div className="sm-list">
+              <div className="sm-column-chart">
                 {dailyRevenue.map((day) => {
                   const maxDailyAmount = Math.max(...dailyRevenue.map((d) => d.amount), 1);
-                  const barWidth = Math.max(8, Math.round((day.amount / maxDailyAmount) * 100));
+                  const barHeight = Math.max(6, Math.round((day.amount / maxDailyAmount) * 75));
+                  const parts = day.date.split('-');
+                  const formattedDate = parts.length === 3 ? `${parts[2]}-${parts[1]}-${parts[0]}` : day.date;
+                  const shortDate = parts.length === 3 ? `${parts[2]}/${parts[1]}` : day.date;
                   return (
-                    <div className="sm-chart-row" key={day.date}>
-                      <strong>{day.date}</strong>
-                      <div className="sm-progress-bar"><div className="sm-progress-bar__fill" style={{ width: `${barWidth}%` }} /></div>
-                      <div><strong>{formatVnd(day.amount)}</strong><br /><span className="sm-muted">{day.orders} đơn</span></div>
+                    <div className="sm-column-chart__item" key={day.date}>
+                      <div className="sm-column-chart__bar-wrap">
+                        <div className="sm-column-chart__tooltip">
+                          <span style={{ fontSize: '0.68rem', fontWeight: 600, color: '#94a3b8', display: 'block', borderBottom: '1px solid rgba(255,255,255,0.1)', width: '100%', paddingBottom: '2px', marginBottom: '2px', textAlign: 'center' }}>
+                            {formattedDate}
+                          </span>
+                          <span style={{ fontSize: '0.8rem', fontWeight: 900, color: '#ffffff', display: 'block', textAlign: 'center' }}>
+                            {formatVnd(day.amount)}
+                          </span>
+                          <span style={{ fontSize: '0.68rem', color: '#cbd5e1', display: 'block', textAlign: 'center' }}>
+                            {day.orders} đơn
+                          </span>
+                        </div>
+                        <div
+                          className="sm-column-chart__bar"
+                          style={{ height: `${barHeight}%` }}
+                          title={`${formattedDate}: ${formatVnd(day.amount)} (${day.orders} đơn)`}
+                        />
+                      </div>
+                      <span className="sm-column-chart__label">{shortDate}</span>
                     </div>
                   );
                 })}
@@ -121,7 +145,7 @@ export function StoreManagerAnalyticsPage() {
                 <p className="sm-eyebrow">Contribution chart</p>
                 <h2 style={{ margin: 0 }}>Biểu đồ đóng góp doanh thu</h2>
               </div>
-              <span className="sm-badge sm-badge--gray">{from} → {to}</span>
+              <span className="sm-badge sm-badge--gray">{formatDisplayDate(from)} → {formatDisplayDate(to)}</span>
             </div>
             {sortedTopDishes.length > 0 ? (
               <div className="sm-list">

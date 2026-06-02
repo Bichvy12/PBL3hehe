@@ -26,4 +26,14 @@ namespace VNL_FastFood.Server.DTOs
         public decimal TotalRevenue { get; set; }
         public int TotalOrders { get; set; }
     }
+
+    public class ShiftStatsDto
+    {
+        public int ShiftID { get; set; }
+        public int OpenOrdersCount { get; set; }
+        public int CompletedOrdersCount { get; set; }
+        public decimal TotalRevenue { get; set; }
+        public decimal CashRevenue { get; set; }
+        public decimal TransferRevenue { get; set; }
+    }
 }

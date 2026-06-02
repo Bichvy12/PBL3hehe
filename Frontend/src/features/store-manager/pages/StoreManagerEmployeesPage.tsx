@@ -4,6 +4,7 @@ import { useStoreManagerStore } from '../store/storeManagerStore';
 import { getStaffSession } from '../session';
 import type { BranchEmployee } from '../types';
 import { employeeStatusBadge, employeeStatusLabel, formatDate } from '../utils';
+import { storeManagerApi } from '../api/storeManagerApi';
 
 const emptyEmployee: Omit<BranchEmployee, 'id' | 'branchId' | 'status'> = {
   fullName: '',
@@ -62,8 +63,8 @@ export function StoreManagerEmployeesPage() {
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!form.fullName.trim() || !form.phone.trim() || !form.username.trim() || !form.password.trim()) {
-      window.alert('Vui lòng nhập tối thiểu họ tên, số điện thoại, username và password.');
+    if (!form.fullName.trim() || !form.phone.trim() || !form.dateOfBirth.trim()) {
+      window.alert('Vui lòng nhập đầy đủ họ tên, số điện thoại và ngày sinh.');
       return;
     }
 
@@ -71,9 +72,28 @@ export function StoreManagerEmployeesPage() {
     try {
       let success = false;
       if (editingId === 'new') {
-        success = await addEmployee(form);
+        const createAccountNow = window.confirm('Bạn có muốn tạo tài khoản cho nhân viên này không?');
+        success = await addEmployee(form, createAccountNow);
       } else if (editingId) {
         success = await updateEmployee(editingId, form);
+        if (success) {
+          const currentEmployee = employees.find((e) => e.id === editingId);
+          const alreadyHasAccount = currentEmployee ? !!currentEmployee.username : false;
+          if (!alreadyHasAccount) {
+            const createAccountNow = window.confirm('Nhân viên này chưa có tài khoản. Bạn có muốn tạo tài khoản cho nhân viên này không?');
+            if (createAccountNow) {
+              try {
+                const grantRes = await storeManagerApi.createAccount(form.phone);
+                if (grantRes.data?.message) {
+                  window.alert(grantRes.data.message);
+                }
+              } catch (err: any) {
+                const msg = err.response?.data?.message || 'Có lỗi xảy ra khi tạo tài khoản.';
+                window.alert(msg);
+              }
+            }
+          }
+        }
       }
 
       if (success) {
@@ -126,8 +146,6 @@ export function StoreManagerEmployeesPage() {
                 <option>Giao hàng</option>
               </select>
             </Field>
-            <Field label="Username"><input className="sm-input" value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} /></Field>
-            <Field label="Password"><input className="sm-input" type="password" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} /></Field>
             <div className="sm-form-field sm-form-field--full">
               <button className="sm-btn sm-btn--primary" type="submit" disabled={submitting}>{submitting ? 'Đang lưu...' : 'Lưu thông tin nhân viên'}</button>
             </div>

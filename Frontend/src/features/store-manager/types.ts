@@ -93,8 +93,21 @@ export interface ImportRequest {
   quantity: number;
   unit: string;
   reason: string;
-  status: 'pending' | 'approved' | 'rejected';
+  status: 'pending' | 'approved' | 'rejected' | 'completed';
   createdAt: string;
+}
+
+export interface TransferRequest {
+  id: string;
+  fromBranchId: string;
+  fromBranchName: string;
+  toBranchId: string;
+  toBranchName: string;
+  ingredientName: string;
+  quantity: number;
+  unit: string;
+  status: 'scheduled' | 'in_transit' | 'completed' | 'cancelled';
+  scheduledDate: string;
 }
 
 export interface BranchCustomer {

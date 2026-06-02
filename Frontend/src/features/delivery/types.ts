@@ -107,7 +107,7 @@ export interface DeliveryCoupon {
 }
 
 
-export type DeliveryPaymentMethod = 'card' | 'cash' | 'wallet';
+export type DeliveryPaymentMethod = 'card' | 'cash' | 'wallet' | 'transfer';
 
 export interface DeliveryCartItem {
   id: string;
@@ -169,5 +169,6 @@ export interface DeliveryOrder {
   estimatedDeliveryTime: string;
   items: DeliveryOrderItem[];
   deliveryInstructions?: string;
+  deliveryAddress?: string;
   timeline: DeliveryOrderTimelineEvent[];
 }

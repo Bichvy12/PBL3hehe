@@ -220,6 +220,73 @@ namespace VNL_FastFood.Server.Data
                 });
                 context.SaveChanges();
             }
+
+            // 9. Ensure BOM Lines
+            if (!context.BomLines.Any())
+            {
+                var burger1 = context.MasterMenuItems.FirstOrDefault(m => m.SKU == "MM-B001");
+                var burger2 = context.MasterMenuItems.FirstOrDefault(m => m.SKU == "MM-B002");
+                var fries = context.MasterMenuItems.FirstOrDefault(m => m.SKU == "MM-F001");
+
+                var ingBun = context.Ingredients.FirstOrDefault(i => i.Name == "Vỏ bánh Burger");
+                var ingBeef = context.Ingredients.FirstOrDefault(i => i.Name == "Thịt bò patty");
+                var ingChicken = context.Ingredients.FirstOrDefault(i => i.Name == "Má đùi gà tẩm bột");
+                var ingFries = context.Ingredients.FirstOrDefault(i => i.Name == "Khoai tây cọng đông lạnh");
+
+                if (burger1 != null && ingBun != null && ingBeef != null)
+                {
+                    context.BomLines.AddRange(new[]
+                    {
+                        new BomLine { MasterMenuItemID = burger1.MasterMenuItemID, IngredientID = ingBun.IngredientID, ProductName = burger1.Name, IngredientName = ingBun.Name, Quantity = 1m, Unit = ingBun.Unit, WastageRate = 2m },
+                        new BomLine { MasterMenuItemID = burger1.MasterMenuItemID, IngredientID = ingBeef.IngredientID, ProductName = burger1.Name, IngredientName = ingBeef.Name, Quantity = 1m, Unit = ingBeef.Unit, WastageRate = 5m }
+                    });
+                }
+
+                if (burger2 != null && ingBun != null && ingChicken != null)
+                {
+                    context.BomLines.AddRange(new[]
+                    {
+                        new BomLine { MasterMenuItemID = burger2.MasterMenuItemID, IngredientID = ingBun.IngredientID, ProductName = burger2.Name, IngredientName = ingBun.Name, Quantity = 1m, Unit = ingBun.Unit, WastageRate = 2m },
+                        new BomLine { MasterMenuItemID = burger2.MasterMenuItemID, IngredientID = ingChicken.IngredientID, ProductName = burger2.Name, IngredientName = ingChicken.Name, Quantity = 1m, Unit = ingChicken.Unit, WastageRate = 4m }
+                    });
+                }
+
+                if (fries != null && ingFries != null)
+                {
+                    context.BomLines.Add(new BomLine
+                    {
+                        MasterMenuItemID = fries.MasterMenuItemID, IngredientID = ingFries.IngredientID, ProductName = fries.Name, IngredientName = ingFries.Name, Quantity = 0.2m, Unit = ingFries.Unit, WastageRate = 10m
+                    });
+                }
+
+                context.SaveChanges();
+            }
+
+            // 10. Ensure Branch Inventory
+            if (!context.BranchInventories.Any())
+            {
+                var ingBun = context.Ingredients.FirstOrDefault(i => i.Name == "Vỏ bánh Burger");
+                var ingBeef = context.Ingredients.FirstOrDefault(i => i.Name == "Thịt bò patty");
+                var ingChicken = context.Ingredients.FirstOrDefault(i => i.Name == "Má đùi gà tẩm bột");
+                var ingFries = context.Ingredients.FirstOrDefault(i => i.Name == "Khoai tây cọng đông lạnh");
+
+                if (ingBun != null && ingBeef != null && ingChicken != null && ingFries != null)
+                {
+                    context.BranchInventories.AddRange(new[]
+                    {
+                        // S001
+                        new BranchInventory { BranchID = "S001", IngredientID = ingBun.IngredientID, Quantity = 50m, UpdatedAt = DateTime.Now },
+                        new BranchInventory { BranchID = "S001", IngredientID = ingBeef.IngredientID, Quantity = 30m, UpdatedAt = DateTime.Now },
+                        new BranchInventory { BranchID = "S001", IngredientID = ingChicken.IngredientID, Quantity = 40m, UpdatedAt = DateTime.Now },
+                        new BranchInventory { BranchID = "S001", IngredientID = ingFries.IngredientID, Quantity = 10m, UpdatedAt = DateTime.Now },
+
+                        // S002
+                        new BranchInventory { BranchID = "S002", IngredientID = ingBun.IngredientID, Quantity = 20m, UpdatedAt = DateTime.Now },
+                        new BranchInventory { BranchID = "S002", IngredientID = ingBeef.IngredientID, Quantity = 15m, UpdatedAt = DateTime.Now }
+                    });
+                    context.SaveChanges();
+                }
+            }
         }
     }
 }

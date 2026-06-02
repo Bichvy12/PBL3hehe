@@ -43,6 +43,46 @@ namespace VNL_FastFood.Server.Services
                           StoreName   = x.urs.s.StoreName,
                           HasAccount  = account != null,
                           IsActive    = account != null && account.IsActive,
+                          Username    = account != null ? account.Username : string.Empty,
+                          CitizenID   = x.urs.u.CitizenID,
+                          Gender      = x.urs.u.Gender,
+                          Email       = x.urs.u.Email,
+                      })
+                .ToList();
+        }
+
+        public List<EmployeeDto> GetEmployeesByStore(string storeId)
+        {
+            return _context.Users
+                .Where(u => u.StoreID == storeId)
+                .Join(_context.Roles,
+                      u => u.RoleID,
+                      r => r.RoleID,
+                      (u, r) => new { u, r })
+                .Join(_context.Stores,
+                      ur => ur.u.StoreID,
+                      s => s.StoreID,
+                      (ur, s) => new { ur.u, ur.r, s })
+                .GroupJoin(_context.Accounts,
+                      urs => urs.u.PhoneNumber,
+                      a   => a.UserPhone,
+                      (urs, accounts) => new { urs, accounts })
+                .SelectMany(
+                      x => x.accounts.DefaultIfEmpty(), 
+                      (x, account) => new EmployeeDto
+                      {
+                          PhoneNumber = x.urs.u.PhoneNumber,
+                          FullName    = x.urs.u.FullName,
+                          BirthDate   = x.urs.u.BirthDate,
+                          Address     = x.urs.u.Address,
+                          RoleName    = x.urs.r.RoleName,
+                          StoreName   = x.urs.s.StoreName,
+                          HasAccount  = account != null,
+                          IsActive    = account != null && account.IsActive,
+                          Username    = account != null ? account.Username : string.Empty,
+                          CitizenID   = x.urs.u.CitizenID,
+                          Gender      = x.urs.u.Gender,
+                          Email       = x.urs.u.Email,
                       })
                 .ToList();
         }
@@ -66,6 +106,9 @@ namespace VNL_FastFood.Server.Services
                 Address     = req.Address,
                 RoleID      = req.RoleID,
                 StoreID     = req.StoreID,
+                CitizenID   = req.CitizenID,
+                Gender      = req.Gender,
+                Email       = req.Email,
             };
             _context.Users.Add(newUser);
 
@@ -73,14 +116,23 @@ namespace VNL_FastFood.Server.Services
 
             if (req.CreateAccountNow)
             {
-                string defaultPassword = req.BirthDate.ToString("yyyyMMdd");
-                _context.Accounts.Add(new Account
+                string defaultPassword = req.BirthDate.ToString("ddMMyyyy");
+                var existingAccount = _context.Accounts.FirstOrDefault(a => a.Username == req.PhoneNumber);
+                if (existingAccount != null)
                 {
-                    Username  = req.PhoneNumber,
-                    Password  = _passwordHasher.Hash(defaultPassword),
-                    UserPhone = req.PhoneNumber,
-                    IsActive  = true,
-                });
+                    existingAccount.Password = _passwordHasher.Hash(defaultPassword);
+                    existingAccount.IsActive = true;
+                }
+                else
+                {
+                    _context.Accounts.Add(new Account
+                    {
+                        Username  = req.PhoneNumber,
+                        Password  = _passwordHasher.Hash(defaultPassword),
+                        UserPhone = req.PhoneNumber,
+                        IsActive  = true,
+                    });
+                }
                 message += $" Tài khoản đã được cấp — Username: {req.PhoneNumber}, Password: {defaultPassword}.";
             }
             else
@@ -98,25 +150,33 @@ namespace VNL_FastFood.Server.Services
             if (user == null)
                 return new ServiceResult { Success = false, Message = "Không tìm thấy nhân viên." };
 
-            if (_context.Accounts.Any(a => a.UserPhone == phoneNumber))
-                return new ServiceResult { Success = false, Message = "Nhân viên này đã có tài khoản." };
-
-            string defaultPassword = user.BirthDate.ToString("yyyyMMdd");
-            var newAccount = new Account
+            string defaultPassword = user.BirthDate.ToString("ddMMyyyy");
+            var existingAccount = _context.Accounts.FirstOrDefault(a => a.UserPhone == phoneNumber);
+            Account? targetAccount = existingAccount;
+            if (existingAccount != null)
             {
-                Username  = phoneNumber,
-                Password  = _passwordHasher.Hash(defaultPassword),
-                UserPhone = phoneNumber,
-                IsActive  = true,
-            };
-            _context.Accounts.Add(newAccount);
+                existingAccount.Password = _passwordHasher.Hash(defaultPassword);
+                existingAccount.IsActive = true;
+            }
+            else
+            {
+                var newAccount = new Account
+                {
+                    Username  = phoneNumber,
+                    Password  = _passwordHasher.Hash(defaultPassword),
+                    UserPhone = phoneNumber,
+                    IsActive  = true,
+                };
+                _context.Accounts.Add(newAccount);
+                targetAccount = newAccount;
+            }
             _context.SaveChanges();
 
             return new ServiceResult
             {
                 Success = true,
                 Message = $"Cấp tài khoản thành công — Username: {phoneNumber}, Password: {defaultPassword}.",
-                Data    = newAccount,
+                Data    = targetAccount,
             };
         }
 
@@ -137,6 +197,17 @@ namespace VNL_FastFood.Server.Services
             user.Address   = req.Address;
             user.RoleID    = req.RoleID;
             user.StoreID   = req.StoreID;
+            user.CitizenID = req.CitizenID;
+            user.Gender    = req.Gender;
+            user.Email     = req.Email;
+
+            var account = _context.Accounts.FirstOrDefault(a => a.UserPhone == phoneNumber);
+            if (account != null)
+            {
+                string defaultPassword = req.BirthDate.ToString("ddMMyyyy");
+                account.Password = _passwordHasher.Hash(defaultPassword);
+                account.IsActive = true;
+            }
 
             _context.SaveChanges();
             return new ServiceResult { Success = true, Message = "Cập nhật thành công.", Data = user };

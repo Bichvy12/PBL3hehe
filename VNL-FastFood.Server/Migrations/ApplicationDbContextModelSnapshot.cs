@@ -149,6 +149,38 @@ namespace VNL_FastFood.Server.Migrations
                     b.ToTable("Branches");
                 });
 
+            modelBuilder.Entity("VNL_FastFood.Server.Models.BranchInventory", b =>
+                {
+                    b.Property<int>("BranchInventoryID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("BranchInventoryID"));
+
+                    b.Property<string>("BranchID")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("IngredientID")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Quantity")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("BranchInventoryID");
+
+                    b.HasIndex("IngredientID");
+
+                    b.HasIndex("BranchID", "IngredientID")
+                        .IsUnique();
+
+                    b.ToTable("BranchInventories");
+                });
+
             modelBuilder.Entity("VNL_FastFood.Server.Models.Category", b =>
                 {
                     b.Property<int>("CategoryID")
@@ -684,6 +716,10 @@ namespace VNL_FastFood.Server.Migrations
                     b.Property<int?>("CustomerPointsSnapshot")
                         .HasColumnType("int");
 
+                    b.Property<string>("DeliveryAddress")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<decimal>("LoyaltyDiscount")
                         .HasColumnType("decimal(18,2)");
 
@@ -728,6 +764,10 @@ namespace VNL_FastFood.Server.Migrations
 
                     b.Property<string>("Status")
                         .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("StoreID")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
@@ -1030,10 +1070,25 @@ namespace VNL_FastFood.Server.Migrations
                     b.Property<DateTime>("BirthDate")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("CitizenID")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<string>("FullName")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Gender")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
 
                     b.Property<int>("RoleID")
                         .HasColumnType("int");
@@ -1059,6 +1114,17 @@ namespace VNL_FastFood.Server.Migrations
                         .HasForeignKey("UserPhone")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("VNL_FastFood.Server.Models.BranchInventory", b =>
+                {
+                    b.HasOne("VNL_FastFood.Server.Models.Ingredient", "Ingredient")
+                        .WithMany()
+                        .HasForeignKey("IngredientID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Ingredient");
                 });
 
             modelBuilder.Entity("VNL_FastFood.Server.Models.ChainComboLine", b =>

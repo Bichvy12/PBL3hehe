@@ -21,5 +21,14 @@ namespace VNL_FastFood.Server.Models
 
         [StringLength(20)]
         public string StoreID { get; set; } = string.Empty;
+
+        [StringLength(20)]
+        public string CitizenID { get; set; } = string.Empty;
+
+        [StringLength(10)]
+        public string Gender { get; set; } = string.Empty;
+
+        [StringLength(100)]
+        public string Email { get; set; } = string.Empty;
     }
 }

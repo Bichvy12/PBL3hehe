@@ -251,5 +251,182 @@ namespace VNL_FastFood.Server.Services
 
             return new ServiceResult { Success = true, Message = "Tạo lịch điều phối thành công!", Data = transfer };
         }
+
+        // =============== CONFIRM RECEIPT ===============
+
+        /// <summary>Xác nhận đã nhận hàng – cập nhật tồn kho chi nhánh</summary>
+        public async Task<ServiceResult> ConfirmReceiptAsync(int importRequestId)
+        {
+            var request = await _context.ImportRequests.FindAsync(importRequestId);
+            if (request == null)
+                return new ServiceResult { Success = false, Message = "Không tìm thấy yêu cầu nhập hàng." };
+
+            if (request.Status != "approved")
+                return new ServiceResult { Success = false, Message = "Yêu cầu chưa được phê duyệt hoặc đã hoàn tất." };
+
+            // Cập nhật trạng thái
+            request.Status = "completed";
+            request.ProcessedAt = DateTime.Now;
+
+            // Cộng tồn kho chi nhánh
+            var inv = await _context.BranchInventories
+                .FirstOrDefaultAsync(bi => bi.BranchID == request.BranchID && bi.IngredientID == request.IngredientID);
+
+            if (inv != null)
+            {
+                inv.Quantity += request.Quantity;
+                inv.UpdatedAt = DateTime.Now;
+            }
+            else
+            {
+                _context.BranchInventories.Add(new BranchInventory
+                {
+                    BranchID = request.BranchID,
+                    IngredientID = request.IngredientID,
+                    Quantity = request.Quantity,
+                    UpdatedAt = DateTime.Now
+                });
+            }
+
+            await _context.SaveChangesAsync();
+            return new ServiceResult { Success = true, Message = "Đã xác nhận nhận hàng và cập nhật tồn kho!" };
+        }
+
+        // =============== BRANCH INVENTORY MATRIX ===============
+
+        /// <summary>Ma trận tồn kho liên chi nhánh: mỗi nguyên liệu × mỗi chi nhánh</summary>
+        public async Task<object> GetBranchInventoryMatrixAsync()
+        {
+            // Lấy tất cả chi nhánh
+            var branches = await _context.Branches
+                .AsNoTracking()
+                .OrderBy(b => b.BranchID)
+                .Select(b => new { b.BranchID, b.Name })
+                .ToListAsync();
+
+            // Lấy tất cả nguyên liệu đang active
+            var ingredients = await _context.Ingredients
+                .AsNoTracking()
+                .Where(i => i.Status == "active")
+                .OrderBy(i => i.Name)
+                .Select(i => new { i.IngredientID, i.Name, i.Unit, i.MinStockLevel })
+                .ToListAsync();
+
+            // Lấy tất cả tồn kho
+            var inventories = await _context.BranchInventories
+                .AsNoTracking()
+                .ToListAsync();
+
+            // Xây dựng ma trận
+            var matrix = ingredients.Select(ing => new
+            {
+                ingredientID = ing.IngredientID,
+                ingredientName = ing.Name,
+                unit = ing.Unit,
+                minStockLevel = ing.MinStockLevel,
+                branches = branches.Select(br =>
+                {
+                    var inv = inventories.FirstOrDefault(
+                        i => i.IngredientID == ing.IngredientID && i.BranchID == br.BranchID);
+                    return new
+                    {
+                        branchID = br.BranchID,
+                        branchName = br.Name,
+                        quantity = inv?.Quantity ?? 0m,
+                        status = inv == null ? "none"
+                            : inv.Quantity <= 0 ? "out"
+                            : inv.Quantity < ing.MinStockLevel ? "low"
+                            : "ok"
+                    };
+                }).ToList()
+            }).ToList();
+
+            return new { branches, matrix };
+        }
+
+        // =============== DISPATCH TRANSFER (Chi nhánh nguồn xác nhận xuất kho) ===============
+
+        /// <summary>Quản lý chi nhánh nguồn xác nhận đã xuất hàng đi</summary>
+        public async Task<ServiceResult> DispatchTransferRequestAsync(int id, string managerBranchId)
+        {
+            var transfer = await _context.TransferRequests.FindAsync(id);
+            if (transfer == null)
+                return new ServiceResult { Success = false, Message = "Không tìm thấy lịch điều phối." };
+
+            if (transfer.Status != "scheduled")
+                return new ServiceResult { Success = false, Message = $"Lịch điều phối đang ở trạng thái '{transfer.Status}', không thể xuất kho." };
+
+            if (transfer.FromBranchID != managerBranchId)
+                return new ServiceResult { Success = false, Message = "Bạn không thuộc chi nhánh nguồn của lịch điều phối này." };
+
+            // Trừ tồn kho chi nhánh nguồn
+            var inv = await _context.BranchInventories
+                .FirstOrDefaultAsync(bi => bi.BranchID == transfer.FromBranchID && bi.IngredientID == transfer.IngredientID);
+
+            if (inv != null)
+            {
+                inv.Quantity -= transfer.Quantity;
+                inv.UpdatedAt = DateTime.Now;
+            }
+            else
+            {
+                // Tạo mới với số âm (trường hợp chưa có tồn kho)
+                _context.BranchInventories.Add(new BranchInventory
+                {
+                    BranchID = transfer.FromBranchID,
+                    IngredientID = transfer.IngredientID,
+                    Quantity = -transfer.Quantity,
+                    UpdatedAt = DateTime.Now
+                });
+            }
+
+            // Cập nhật trạng thái
+            transfer.Status = "in_transit";
+            await _context.SaveChangesAsync();
+
+            return new ServiceResult { Success = true, Message = "Đã xác nhận xuất kho! Hàng đang trên đường vận chuyển." };
+        }
+
+        // =============== RECEIVE TRANSFER (Chi nhánh nhận xác nhận nhận hàng) ===============
+
+        /// <summary>Quản lý chi nhánh nhận xác nhận đã nhận hàng thực tế</summary>
+        public async Task<ServiceResult> ReceiveTransferRequestAsync(int id, string managerBranchId)
+        {
+            var transfer = await _context.TransferRequests.FindAsync(id);
+            if (transfer == null)
+                return new ServiceResult { Success = false, Message = "Không tìm thấy lịch điều phối." };
+
+            if (transfer.Status != "in_transit")
+                return new ServiceResult { Success = false, Message = $"Lịch điều phối đang ở trạng thái '{transfer.Status}', không thể nhận hàng." };
+
+            if (transfer.ToBranchID != managerBranchId)
+                return new ServiceResult { Success = false, Message = "Bạn không thuộc chi nhánh nhận của lịch điều phối này." };
+
+            // Cộng tồn kho chi nhánh nhận
+            var inv = await _context.BranchInventories
+                .FirstOrDefaultAsync(bi => bi.BranchID == transfer.ToBranchID && bi.IngredientID == transfer.IngredientID);
+
+            if (inv != null)
+            {
+                inv.Quantity += transfer.Quantity;
+                inv.UpdatedAt = DateTime.Now;
+            }
+            else
+            {
+                _context.BranchInventories.Add(new BranchInventory
+                {
+                    BranchID = transfer.ToBranchID,
+                    IngredientID = transfer.IngredientID,
+                    Quantity = transfer.Quantity,
+                    UpdatedAt = DateTime.Now
+                });
+            }
+
+            // Cập nhật trạng thái
+            transfer.Status = "completed";
+            await _context.SaveChangesAsync();
+
+            return new ServiceResult { Success = true, Message = "Đã xác nhận nhận hàng và cập nhật tồn kho chi nhánh!" };
+        }
     }
 }
