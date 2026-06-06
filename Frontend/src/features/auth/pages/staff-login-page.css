@@ -229,6 +229,28 @@
   pointer-events: none;
 }
 
+.staff-login-page__input-icon-btn {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: none;
+  color: #7c818b;
+  font-size: 1.1rem;
+  cursor: pointer;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  outline: none;
+  transition: color 0.2s ease;
+}
+
+.staff-login-page__input-icon-btn:hover {
+  color: #da291c;
+}
+
 .staff-login-page__remember {
   margin-top: 4px;
 }
@@ -358,22 +380,7 @@
   line-height: 1.5;
 }
 
-.staff-login-page__demo-box {
-  margin-top: 18px;
-  display: grid;
-  gap: 6px;
-  padding: 14px;
-  border-radius: 18px;
-  background: #fff7da;
-  border: 1px solid rgba(255, 199, 44, 0.55);
-  color: #5a3900;
-  font-size: 0.88rem;
-}
 
-.staff-login-page__demo-box strong {
-  color: #da291c;
-  font-weight: 900;
-}
 
 .staff-login-reset-modal {
   position: fixed;

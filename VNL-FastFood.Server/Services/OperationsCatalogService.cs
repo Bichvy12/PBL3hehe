@@ -180,6 +180,7 @@ namespace VNL_FastFood.Server.Services
                 Description = c.Description,
                 ComboPrice = c.ComboPrice,
                 Status = c.Status,
+                ImagePath = c.ImagePath,
                 MasterMenuItemIDs = c.Lines.OrderBy(l => l.SortOrder).Select(l => l.MasterMenuItemID).ToList(),
                 UpdatedAt = c.UpdatedAt,
             }).ToList();
@@ -190,31 +191,93 @@ namespace VNL_FastFood.Server.Services
             if (string.IsNullOrWhiteSpace(req.Name))
                 return new ServiceResult { Success = false, Message = "Tên combo không được để trống." };
 
-            var combo = new ChainCombo
+            using var transaction = await _context.Database.BeginTransactionAsync();
+            try
             {
-                Name = req.Name.Trim(),
-                Description = req.Description ?? "",
-                ComboPrice = req.ComboPrice,
-                Status = string.IsNullOrWhiteSpace(req.Status) ? "draft" : req.Status,
-                CreatedAt = DateTime.Now,
-                UpdatedAt = DateTime.Now,
-            };
-
-            var order = 0;
-            foreach (var mid in req.MasterMenuItemIDs.Distinct())
-            {
-                if (!await _context.MasterMenuItems.AnyAsync(m => m.MasterMenuItemID == mid))
-                    continue;
-                combo.Lines.Add(new ChainComboLine
+                var combo = new ChainCombo
                 {
-                    MasterMenuItemID = mid,
-                    SortOrder = order++,
-                });
-            }
+                    Name = req.Name.Trim(),
+                    Description = req.Description ?? "",
+                    ComboPrice = req.ComboPrice,
+                    Status = string.IsNullOrWhiteSpace(req.Status) ? "draft" : req.Status,
+                    ImagePath = req.ImagePath ?? "",
+                    CreatedAt = DateTime.Now,
+                    UpdatedAt = DateTime.Now,
+                };
 
-            _context.ChainCombos.Add(combo);
-            await _context.SaveChangesAsync();
-            return new ServiceResult { Success = true, Message = "Đã tạo combo chuỗi.", Data = combo.ChainComboID };
+                var order = 0;
+                var itemIds = req.MasterMenuItemIDs ?? new List<int>();
+                foreach (var mid in itemIds)
+                {
+                    if (!await _context.MasterMenuItems.AnyAsync(m => m.MasterMenuItemID == mid))
+                        continue;
+                    combo.Lines.Add(new ChainComboLine
+                    {
+                        MasterMenuItemID = mid,
+                        SortOrder = order++,
+                    });
+                }
+
+                // Tự động xây dựng mô tả thành phần combo (hỗ trợ số lượng)
+                var idGroups = itemIds
+                    .GroupBy(id => id)
+                    .Select(g => new { MasterMenuItemID = g.Key, Count = g.Count() })
+                    .ToList();
+
+                var itemDetails = await _context.MasterMenuItems
+                    .Where(m => itemIds.Contains(m.MasterMenuItemID))
+                    .Select(m => new { m.MasterMenuItemID, m.Name })
+                    .ToListAsync();
+
+                var constituentParts = new List<string>();
+                foreach (var id in itemIds.Distinct())
+                {
+                    var detail = itemDetails.FirstOrDefault(x => x.MasterMenuItemID == id);
+                    if (detail == null) continue;
+
+                    var count = idGroups.FirstOrDefault(g => g.MasterMenuItemID == id)?.Count ?? 1;
+                    if (count > 1)
+                    {
+                        constituentParts.Add($"{count} x {detail.Name}");
+                    }
+                    else
+                    {
+                        constituentParts.Add(detail.Name);
+                    }
+                }
+                var generatedDesc = "Thành phần: " + string.Join(" + ", constituentParts);
+                combo.Description = generatedDesc;
+
+                _context.ChainCombos.Add(combo);
+                await _context.SaveChangesAsync();
+
+                // Tạo bản ghi MasterMenuItem tương ứng
+                var sku = $"CB-{combo.ChainComboID:0000}";
+                var masterItem = new MasterMenuItem
+                {
+                    SKU = sku,
+                    Name = combo.Name,
+                    Category = "combo",
+                    Description = combo.Description,
+                    BasePrice = combo.ComboPrice,
+                    Image = combo.ImagePath,
+                    Status = combo.Status,
+                    IsCombo = true,
+                    IsSynced = false,
+                    CreatedAt = DateTime.Now,
+                    UpdatedAt = DateTime.Now
+                };
+                _context.MasterMenuItems.Add(masterItem);
+                await _context.SaveChangesAsync();
+
+                await transaction.CommitAsync();
+                return new ServiceResult { Success = true, Message = "Đã tạo combo chuỗi và cập nhật thực đơn tổng.", Data = combo.ChainComboID };
+            }
+            catch (Exception ex)
+            {
+                await transaction.RollbackAsync();
+                return new ServiceResult { Success = false, Message = $"Lỗi khi tạo combo: {ex.Message}" };
+            }
         }
 
         public async Task<ServiceResult> UpdateComboAsync(int id, UpdateChainComboRequest req)
@@ -223,33 +286,99 @@ namespace VNL_FastFood.Server.Services
             if (combo == null)
                 return new ServiceResult { Success = false, Message = "Không tìm thấy combo." };
 
-            if (req.Name != null) combo.Name = req.Name;
-            if (req.Description != null) combo.Description = req.Description;
-            if (req.ComboPrice.HasValue) combo.ComboPrice = req.ComboPrice.Value;
-            if (req.Status != null) combo.Status = req.Status;
-
-            if (req.MasterMenuItemIDs != null)
+            using var transaction = await _context.Database.BeginTransactionAsync();
+            try
             {
-                var oldLines = await _context.ChainComboLines.Where(l => l.ChainComboID == id).ToListAsync();
-                _context.ChainComboLines.RemoveRange(oldLines);
+                var oldName = combo.Name;
 
-                var order = 0;
-                foreach (var mid in req.MasterMenuItemIDs.Distinct())
+                if (req.Name != null) combo.Name = req.Name.Trim();
+                if (req.Description != null) combo.Description = req.Description;
+                if (req.ComboPrice.HasValue) combo.ComboPrice = req.ComboPrice.Value;
+                if (req.Status != null) combo.Status = req.Status;
+                if (req.ImagePath != null) combo.ImagePath = req.ImagePath;
+
+                if (req.MasterMenuItemIDs != null)
                 {
-                    if (!await _context.MasterMenuItems.AnyAsync(m => m.MasterMenuItemID == mid))
-                        continue;
-                    _context.ChainComboLines.Add(new ChainComboLine
-                    {
-                        ChainComboID = combo.ChainComboID,
-                        MasterMenuItemID = mid,
-                        SortOrder = order++,
-                    });
-                }
-            }
+                    var oldLines = await _context.ChainComboLines.Where(l => l.ChainComboID == id).ToListAsync();
+                    _context.ChainComboLines.RemoveRange(oldLines);
 
-            combo.UpdatedAt = DateTime.Now;
-            await _context.SaveChangesAsync();
-            return new ServiceResult { Success = true, Message = "Đã cập nhật combo." };
+                    var order = 0;
+                    foreach (var mid in req.MasterMenuItemIDs)
+                    {
+                        if (!await _context.MasterMenuItems.AnyAsync(m => m.MasterMenuItemID == mid))
+                            continue;
+                        _context.ChainComboLines.Add(new ChainComboLine
+                        {
+                            ChainComboID = combo.ChainComboID,
+                            MasterMenuItemID = mid,
+                            SortOrder = order++,
+                        });
+                    }
+                }
+
+                await _context.SaveChangesAsync();
+
+                // Tự động xây dựng mô tả thành phần combo mới từ các dòng thực tế (hỗ trợ số lượng)
+                var finalLines = await _context.ChainComboLines
+                    .Where(l => l.ChainComboID == combo.ChainComboID)
+                    .OrderBy(l => l.SortOrder)
+                    .ToListAsync();
+                var finalItemIds = finalLines.Select(l => l.MasterMenuItemID).ToList();
+
+                var idGroups = finalItemIds
+                    .GroupBy(id => id)
+                    .Select(g => new { MasterMenuItemID = g.Key, Count = g.Count() })
+                    .ToList();
+
+                var itemDetails = await _context.MasterMenuItems
+                    .Where(m => finalItemIds.Contains(m.MasterMenuItemID))
+                    .Select(m => new { m.MasterMenuItemID, m.Name })
+                    .ToListAsync();
+
+                var constituentParts = new List<string>();
+                foreach (var itemId in finalItemIds.Distinct())
+                {
+                    var detail = itemDetails.FirstOrDefault(x => x.MasterMenuItemID == itemId);
+                    if (detail == null) continue;
+
+                    var count = idGroups.FirstOrDefault(g => g.MasterMenuItemID == itemId)?.Count ?? 1;
+                    if (count > 1)
+                    {
+                        constituentParts.Add($"{count} x {detail.Name}");
+                    }
+                    else
+                    {
+                        constituentParts.Add(detail.Name);
+                    }
+                }
+                var generatedDesc = "Thành phần: " + string.Join(" + ", constituentParts);
+                combo.Description = generatedDesc;
+
+                combo.UpdatedAt = DateTime.Now;
+
+                // Đồng bộ cập nhật sang MasterMenuItem
+                var masterItem = await _context.MasterMenuItems.FirstOrDefaultAsync(m => m.Name == oldName && m.IsCombo);
+                if (masterItem != null)
+                {
+                    if (req.Name != null) masterItem.Name = req.Name.Trim();
+                    masterItem.Description = combo.Description;
+                    if (req.ComboPrice.HasValue) masterItem.BasePrice = req.ComboPrice.Value;
+                    if (req.Status != null) masterItem.Status = req.Status;
+                    if (req.ImagePath != null) masterItem.Image = req.ImagePath;
+
+                    masterItem.IsSynced = false;
+                    masterItem.UpdatedAt = DateTime.Now;
+                }
+
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+                return new ServiceResult { Success = true, Message = "Đã cập nhật combo chuỗi và thực đơn tổng." };
+            }
+            catch (Exception ex)
+            {
+                await transaction.RollbackAsync();
+                return new ServiceResult { Success = false, Message = $"Lỗi khi cập nhật combo: {ex.Message}" };
+            }
         }
 
         public async Task<ServiceResult> DeleteComboAsync(int id)
@@ -257,9 +386,35 @@ namespace VNL_FastFood.Server.Services
             var combo = await _context.ChainCombos.FindAsync(id);
             if (combo == null)
                 return new ServiceResult { Success = false, Message = "Không tìm thấy combo." };
-            _context.ChainCombos.Remove(combo);
-            await _context.SaveChangesAsync();
-            return new ServiceResult { Success = true, Message = "Đã xóa combo." };
+
+            using var transaction = await _context.Database.BeginTransactionAsync();
+            try
+            {
+                var name = combo.Name;
+
+                // Xóa các dòng thành phần combo
+                var lines = await _context.ChainComboLines.Where(l => l.ChainComboID == id).ToListAsync();
+                _context.ChainComboLines.RemoveRange(lines);
+
+                // Xóa combo
+                _context.ChainCombos.Remove(combo);
+
+                // Tìm và xóa MasterMenuItem tương ứng
+                var masterItem = await _context.MasterMenuItems.FirstOrDefaultAsync(m => m.Name == name && m.IsCombo);
+                if (masterItem != null)
+                {
+                    _context.MasterMenuItems.Remove(masterItem);
+                }
+
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+                return new ServiceResult { Success = true, Message = "Đã xóa combo và thực đơn tổng." };
+            }
+            catch (Exception ex)
+            {
+                await transaction.RollbackAsync();
+                return new ServiceResult { Success = false, Message = $"Lỗi khi xóa combo: {ex.Message}" };
+            }
         }
 
         public async Task<List<RolePolicyDto>> GetRolePoliciesAsync()

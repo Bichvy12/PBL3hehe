@@ -241,7 +241,7 @@ namespace VNL_FastFood.Server.Controllers
             var orders = await _context.Orders
                 .Where(o => o.StoreID == branchId || (string.IsNullOrEmpty(o.StoreID) && branchUserPhones.Contains(o.CashierPhone)))
                 .Include(o => o.Items)
-                .OrderByDescending(o => o.CreatedAt)
+                .OrderByDescending(o => o.PaidAt ?? o.CreatedAt)
                 .ToListAsync();
 
             // Lấy tên của cashier nếu có
@@ -263,7 +263,7 @@ namespace VNL_FastFood.Server.Controllers
                 Discount = o.LoyaltyDiscount + o.PromotionDiscount,
                 Total = o.Total,
                 Note = o.Note,
-                CreatedAt = o.CreatedAt,
+                CreatedAt = o.PaidAt ?? o.CreatedAt,
                 Items = o.Items.Select(i => new ManagerOrderItemDto
                 {
                     Name = i.DishName,
@@ -386,7 +386,7 @@ namespace VNL_FastFood.Server.Controllers
                 .ToListAsync();
 
             var orders = await _context.Orders
-                .Where(o => (o.StoreID == branchId || (string.IsNullOrEmpty(o.StoreID) && branchUserPhones.Contains(o.CashierPhone))) && o.Status == "completed" && o.CreatedAt >= fromDate && o.CreatedAt <= toDate)
+                .Where(o => (o.StoreID == branchId || (string.IsNullOrEmpty(o.StoreID) && branchUserPhones.Contains(o.CashierPhone))) && o.Status == "completed" && (o.PaidAt ?? o.CreatedAt) >= fromDate && (o.PaidAt ?? o.CreatedAt) <= toDate)
                 .ToListAsync();
 
             var totalRevenue = orders.Sum(o => o.Total);
@@ -395,7 +395,7 @@ namespace VNL_FastFood.Server.Controllers
 
             // Nhóm theo ngày
             var dailyData = orders
-                .GroupBy(o => o.CreatedAt.Date)
+                .GroupBy(o => (o.PaidAt ?? o.CreatedAt).Date)
                 .Select(g => new ManagerDailyRevenueDto
                 {
                     Date = g.Key.ToString("yyyy-MM-dd"),
@@ -453,7 +453,7 @@ namespace VNL_FastFood.Server.Controllers
             // Truy vấn OrderItems của các đơn hàng đã thanh toán tại chi nhánh
             var items = await _context.OrderItems
                 .Include(i => i.Order)
-                .Where(i => (i.Order.StoreID == branchId || (string.IsNullOrEmpty(i.Order.StoreID) && branchUserPhones.Contains(i.Order.CashierPhone))) && i.Order.Status == "completed" && i.Order.CreatedAt >= fromDate && i.Order.CreatedAt <= toDate)
+                .Where(i => (i.Order.StoreID == branchId || (string.IsNullOrEmpty(i.Order.StoreID) && branchUserPhones.Contains(i.Order.CashierPhone))) && i.Order.Status == "completed" && (i.Order.PaidAt ?? i.Order.CreatedAt) >= fromDate && (i.Order.PaidAt ?? i.Order.CreatedAt) <= toDate)
                 .ToListAsync();
 
             var topDishes = items
@@ -497,7 +497,7 @@ namespace VNL_FastFood.Server.Controllers
             {
                 // Tìm ngày mua cuối cùng của khách hàng này tại chi nhánh
                 var customerOrders = orders.Where(o => o.CustomerPhone == c.Phone).ToList();
-                var lastOrder = customerOrders.OrderByDescending(o => o.CreatedAt).FirstOrDefault();
+                var lastOrder = customerOrders.OrderByDescending(o => o.PaidAt ?? o.CreatedAt).FirstOrDefault();
 
                 return new ManagerCustomerDto
                 {
@@ -508,11 +508,49 @@ namespace VNL_FastFood.Server.Controllers
                     Email = c.Email,
                     HasOnlineAccount = !string.IsNullOrEmpty(c.Password),
                     LoyaltyPoints = c.LoyaltyPoints,
-                    LastOrderAt = lastOrder?.CreatedAt
+                    LastOrderAt = lastOrder?.PaidAt ?? lastOrder?.CreatedAt
                 };
             }).ToList();
 
             return Ok(result);
+        }
+
+        // ========================================================
+        // 9. QUAN LY PHAN HOI KHACH HANG
+        // ========================================================
+        [HttpGet("feedbacks")]
+        public async Task<IActionResult> GetFeedbacks()
+        {
+            var branchId = User.FindFirst("branchId")?.Value ?? "";
+
+            var feedbacks = await _context.CustomerFeedbacks
+                .Where(f => f.BranchID == branchId)
+                .OrderByDescending(f => f.CreatedAt)
+                .Select(f => new ManagerFeedbackDto
+                {
+                    CustomerFeedbackID = f.CustomerFeedbackID,
+                    BranchID = f.BranchID,
+                    CustomerName = f.CustomerName,
+                    Rating = f.Rating,
+                    Content = f.Content,
+                    Status = f.Status,
+                    CreatedAt = f.CreatedAt
+                })
+                .ToListAsync();
+
+            return Ok(feedbacks);
+        }
+
+        [HttpPut("feedbacks/{id}/status")]
+        public async Task<IActionResult> UpdateFeedbackStatus(int id, [FromBody] UpdateFeedbackStatusRequest req)
+        {
+            var feedback = await _context.CustomerFeedbacks.FindAsync(id);
+            if (feedback == null)
+                return NotFound(new { ok = false, message = "Không tìm thấy phản hồi." });
+
+            feedback.Status = req.Status;
+            await _context.SaveChangesAsync();
+            return Ok(new { ok = true, message = "Cập nhật trạng thái phản hồi thành công!" });
         }
     }
 

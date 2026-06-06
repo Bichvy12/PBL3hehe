@@ -28,27 +28,16 @@ export function StoreManagerLayout() {
   const isOpsDirector = session?.role === 'OPERATIONS_DIRECTOR';
 
   // Operations Director configurations
-  const rolePolicies = useOperationsDirectorStore((state) => state.rolePolicies);
-  const fetchOperationsCatalog = useOperationsDirectorStore((state) => state.fetchOperationsCatalog);
   const branches = useOperationsDirectorStore((state) => state.branches);
   const fetchBranches = useOperationsDirectorStore((state) => state.fetchBranches);
 
   useEffect(() => {
     if (isOpsDirector) {
-      if (rolePolicies.length === 0) {
-        void fetchOperationsCatalog();
-      }
       if (branches.length === 0) {
         void fetchBranches();
       }
     }
-  }, [isOpsDirector, rolePolicies.length, branches.length, fetchOperationsCatalog, fetchBranches]);
-
-  const opsDirectorHasEmployeeManage = useMemo(() => {
-    if (!isOpsDirector) return false;
-    const opsPolicy = rolePolicies.find(p => p.id === 'role-operations' || p.id === '3' || p.roleName === 'Giám đốc vận hành');
-    return opsPolicy?.permissions.includes('BRANCH_EMPLOYEE_MANAGE') ?? false;
-  }, [isOpsDirector, rolePolicies]);
+  }, [isOpsDirector, branches.length, fetchBranches]);
 
   // Fallback active branch selector for Ops Director
   useEffect(() => {
@@ -62,33 +51,19 @@ export function StoreManagerLayout() {
   }, [isOpsDirector, branches, setSelectedBranch]);
 
   useEffect(() => {
-    if (isStoreManager || opsDirectorHasEmployeeManage) {
+    if (isStoreManager || isOpsDirector) {
       void hydrateFromApi();
     }
-  }, [hydrateFromApi, isStoreManager, opsDirectorHasEmployeeManage]);
+  }, [hydrateFromApi, isStoreManager, isOpsDirector]);
 
-  if (!session || (!isStoreManager && !opsDirectorHasEmployeeManage)) {
+  if (!session || (!isStoreManager && !isOpsDirector)) {
     return <StoreManagerAccessDenied />;
   }
 
   const visibleNavItems = useMemo(() => {
-    if (isStoreManager) return navItems;
-
-    const opsPolicy = rolePolicies.find(p => p.id === 'role-operations' || p.id === '3' || p.roleName === 'Giám đốc vận hành');
-    const permissions = opsPolicy?.permissions ?? [];
-
-    return navItems.filter((item) => {
-      if (item.to === '/staff/manager/dashboard') return true;
-      if (item.to === '/staff/manager/profile') return true;
-      if (item.to === '/staff/manager/employees') return permissions.includes('BRANCH_EMPLOYEE_MANAGE');
-      if (item.to === '/staff/manager/orders') return permissions.includes('BRANCH_ORDER_VIEW');
-      if (item.to === '/staff/manager/menu') return permissions.includes('BRANCH_MENU_CONFIG');
-      if (item.to === '/staff/manager/inventory') return permissions.includes('BRANCH_INVENTORY_REQUEST');
-      if (item.to === '/staff/manager/analytics') return permissions.includes('STRATEGIC_REPORT_VIEW') || permissions.includes('BRANCH_ORDER_VIEW');
-      if (item.to === '/staff/manager/customers') return permissions.includes('BRANCH_ORDER_VIEW') || permissions.includes('ONLINE_ORDER_PROCESS');
-      return false;
-    });
-  }, [isStoreManager, rolePolicies]);
+    if (isStoreManager || isOpsDirector) return navItems;
+    return [];
+  }, [isStoreManager, isOpsDirector]);
 
   const currentPage = navItems.find((item) => location.pathname.startsWith(item.to));
 
@@ -167,9 +142,6 @@ export function StoreManagerLayout() {
         <header className="store-manager-header">
           <div>
             <h2 className="store-manager-header__title">{currentPage?.label ?? 'Quản lý chi nhánh'}</h2>
-            <p className="store-manager-header__sub">
-              Dữ liệu đang được giới hạn theo store_id/branch_id: <strong>{branch?.id ?? session.branchId}</strong>
-            </p>
           </div>
 
           <div className="store-manager-user">

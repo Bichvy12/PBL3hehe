@@ -186,26 +186,28 @@ namespace VNL_FastFood.Server.Services
             if (user == null)
                 return new ServiceResult { Success = false, Message = "Không tìm thấy nhân viên." };
 
-            if (!_context.Roles.Any(r => r.RoleID == req.RoleID))
+            if (req.RoleID != 0 && !_context.Roles.Any(r => r.RoleID == req.RoleID))
                 return new ServiceResult { Success = false, Message = "RoleID không hợp lệ." };
 
-            if (!_context.Stores.Any(s => s.StoreID == req.StoreID))
+            if (!string.IsNullOrEmpty(req.StoreID) && !_context.Stores.Any(s => s.StoreID == req.StoreID))
                 return new ServiceResult { Success = false, Message = "StoreID không hợp lệ." };
 
-            user.FullName  = req.FullName;
-            user.BirthDate = req.BirthDate;
-            user.Address   = req.Address;
-            user.RoleID    = req.RoleID;
-            user.StoreID   = req.StoreID;
-            user.CitizenID = req.CitizenID;
-            user.Gender    = req.Gender;
-            user.Email     = req.Email;
+            if (!string.IsNullOrEmpty(req.FullName)) user.FullName  = req.FullName;
+            if (req.BirthDate != default) user.BirthDate = req.BirthDate;
+            if (!string.IsNullOrEmpty(req.Address)) user.Address   = req.Address;
+            if (req.RoleID > 0) user.RoleID    = req.RoleID;
+            if (!string.IsNullOrEmpty(req.StoreID)) user.StoreID   = req.StoreID;
+            if (!string.IsNullOrEmpty(req.CitizenID)) user.CitizenID = req.CitizenID;
+            if (!string.IsNullOrEmpty(req.Gender)) user.Gender    = req.Gender;
+            if (!string.IsNullOrEmpty(req.Email)) user.Email     = req.Email;
 
             var account = _context.Accounts.FirstOrDefault(a => a.UserPhone == phoneNumber);
             if (account != null)
             {
-                string defaultPassword = req.BirthDate.ToString("ddMMyyyy");
-                account.Password = _passwordHasher.Hash(defaultPassword);
+                if (!string.IsNullOrEmpty(req.Password))
+                {
+                    account.Password = _passwordHasher.Hash(req.Password);
+                }
                 account.IsActive = true;
             }
 

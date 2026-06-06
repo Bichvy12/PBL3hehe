@@ -13,19 +13,19 @@ namespace VNL_FastFood.Server.Controllers
         private readonly DashboardService _service;
         public DashboardController(DashboardService service) => _service = service;
 
-        /// <summary>T?ng quan dashboard (stats + top branches + bestsellers + alerts + KPIs)</summary>
+        /// <summary>Tổng quan dashboard (stats + top branches + bestsellers + alerts + KPIs)</summary>
         [HttpGet("summary")]
         public async Task<IActionResult> GetSummary()
             => Ok(await _service.GetSummaryAsync());
 
-        /// <summary>Doanh thu theo k?: today | 7days | month | quarter</summary>
+        /// <summary>Doanh thu theo kỳ: today | 7days | month | quarter</summary>
         [HttpGet("revenue")]
         public async Task<IActionResult> GetRevenue([FromQuery] string period = "today")
             => Ok(await _service.GetRevenueStatsAsync(period));
 
-        /// <summary>Hi?u su?t chi nh�nh h�m nay</summary>
+        /// <summary>Hiệu suất chi nhánh theo kỳ</summary>
         [HttpGet("branch-performance")]
-        public async Task<IActionResult> GetBranchPerformance()
-            => Ok(await _service.GetBranchPerformanceAsync());
+        public async Task<IActionResult> GetBranchPerformance([FromQuery] string period = "today")
+            => Ok(await _service.GetBranchPerformanceAsync(period));
     }
 }

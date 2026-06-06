@@ -22,6 +22,9 @@ namespace VNL_FastFood.Server.Models
         [StringLength(20)]
         public string Status { get; set; } = "draft";
 
+        [StringLength(500)]
+        public string ImagePath { get; set; } = string.Empty;
+
         public DateTime CreatedAt { get; set; } = DateTime.Now;
         public DateTime UpdatedAt { get; set; } = DateTime.Now;
 

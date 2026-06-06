@@ -94,14 +94,6 @@ export function ProductGrid({
           >
             🔍
           </button>
-
-          <button type="button" style={toolButtonStyle}>
-            🔔
-          </button>
-
-          <button type="button" style={toolButtonStyle}>
-            ⚙️
-          </button>
         </div>
       </div>
 

@@ -136,7 +136,6 @@ export function OperationsDirectorSupplyMasterPage() {
       <OperationsDirectorPageHeading
         eyebrow="Supply master"
         title="Quản lý cung ứng & nguyên liệu cấp chuỗi"
-        description="Chuẩn hóa danh mục nguyên liệu, nhà cung cấp và định mức tiêu hao BOM cho toàn hệ thống."
       />
 
       <div className="sm-grid sm-grid--stats" style={{ marginBottom: 18 }}>
@@ -155,7 +154,7 @@ export function OperationsDirectorSupplyMasterPage() {
         <button className={`operations-director-tab${tab === 'transfers' ? ' operations-director-tab--active' : ''}`} type="button" onClick={() => setTab('transfers')}>Lịch điều phối</button>
       </div>
 
-      <OperationsDirectorSection title="Bộ lọc dữ liệu" description="Tìm nhanh theo tên/mã ở từng nhóm dữ liệu.">
+      <OperationsDirectorSection title="Bộ lọc dữ liệu">
         <div className="sm-toolbar" style={{ marginBottom: 0 }}>
           <input className="sm-input" placeholder="Tìm kiếm" value={keyword} onChange={(event) => setKeyword(event.target.value)} />
           <button className="sm-btn sm-btn--secondary" type="button" onClick={() => setKeyword('')}>Đặt lại</button>
@@ -163,7 +162,7 @@ export function OperationsDirectorSupplyMasterPage() {
       </OperationsDirectorSection>
 
       {tab === 'ingredients' ? (
-        <OperationsDirectorSection title="Danh mục nguyên liệu" description="Quản lý mã nguyên liệu, tồn an toàn và nhà cung cấp mặc định.">
+        <OperationsDirectorSection title="Danh mục nguyên liệu">
           <form className="sm-form-grid" onSubmit={handleAddIngredient} style={{ marginBottom: 18 }}>
             <label className="sm-form-field"><span>Mã</span><input className="sm-input" value={ingredientForm.code} onChange={(event) => setIngredientForm({ ...ingredientForm, code: event.target.value })} /></label>
             <label className="sm-form-field"><span>Tên nguyên liệu</span><input className="sm-input" value={ingredientForm.name} onChange={(event) => setIngredientForm({ ...ingredientForm, name: event.target.value })} /></label>
@@ -178,7 +177,7 @@ export function OperationsDirectorSupplyMasterPage() {
       ) : null}
 
       {tab === 'suppliers' ? (
-        <OperationsDirectorSection title="Nhà cung cấp" description="Theo dõi rating, lead time và trạng thái nhà cung cấp.">
+        <OperationsDirectorSection title="Nhà cung cấp">
           <form className="sm-form-grid" onSubmit={handleAddSupplier} style={{ marginBottom: 18 }}>
             <label className="sm-form-field"><span>Tên NCC</span><input className="sm-input" value={supplierForm.name} onChange={(event) => setSupplierForm({ ...supplierForm, name: event.target.value })} /></label>
             <label className="sm-form-field"><span>SĐT</span><input className="sm-input" value={supplierForm.phone} onChange={(event) => setSupplierForm({ ...supplierForm, phone: event.target.value })} /></label>
@@ -193,7 +192,7 @@ export function OperationsDirectorSupplyMasterPage() {
       ) : null}
 
       {tab === 'bom' ? (
-        <OperationsDirectorSection title="Định mức tiêu hao BOM" description="Quy định nguyên liệu tiêu hao cho từng món master.">
+        <OperationsDirectorSection title="Định mức tiêu hao BOM">
           <form className="sm-form-grid" onSubmit={handleAddBom} style={{ marginBottom: 18 }}>
             <label className="sm-form-field"><span>Món</span><select className="sm-select" value={bomForm.productId} onChange={(event) => setBomForm({ ...bomForm, productId: event.target.value })}><option value="">Chọn món</option>{masterMenuItems.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
             <label className="sm-form-field"><span>Nguyên liệu</span><select className="sm-select" value={bomForm.ingredientId} onChange={(event) => setBomForm({ ...bomForm, ingredientId: event.target.value })}><option value="">Chọn nguyên liệu</option>{ingredients.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
@@ -207,7 +206,7 @@ export function OperationsDirectorSupplyMasterPage() {
       ) : null}
 
       {tab === 'branch_inventory' ? (
-        <OperationsDirectorSection title="Đối chiếu tồn kho liên chi nhánh" description="Bảng đối soát tồn kho nguyên liệu thời gian thực trên toàn chuỗi cửa hàng.">
+        <OperationsDirectorSection title="Đối chiếu tồn kho liên chi nhánh">
           {(!branchInventoryMatrix || !branchInventoryMatrix.branches || branchInventoryMatrix.branches.length === 0) ? (
             <div style={{ padding: 32, textAlign: 'center' }}>
               <span className="sm-muted">Đang tải dữ liệu đối soát...</span>
@@ -256,7 +255,7 @@ export function OperationsDirectorSupplyMasterPage() {
       ) : null}
 
       {tab === 'transfers' ? (
-        <OperationsDirectorSection title="Lịch điều phối toàn chuỗi" description="Theo dõi các lịch điều chuyển nguyên vật liệu giữa các chi nhánh.">
+        <OperationsDirectorSection title="Lịch điều phối toàn chuỗi">
           {transferRequests.length === 0 ? (
             <p className="sm-muted">Chưa có lịch điều phối nào được tạo.</p>
           ) : (

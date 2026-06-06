@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using VNL_FastFood.Server.Authorization;
@@ -45,15 +45,15 @@ namespace VNL_FastFood.Server.Controllers
                                      join u in _context.Users on a.UserPhone equals u.PhoneNumber
                                      join r in _context.Roles on u.RoleID equals r.RoleID
                                      join s in _context.Stores on u.StoreID equals s.StoreID
-                                     where a.Username == req.Username
+                                     where a.Username == req.Username || a.UserPhone == req.Username
                                      select new { Account = a, User = u, Role = r, Store = s })
                                     .FirstOrDefaultAsync();
 
             if (accountInfo == null || !accountInfo.Account.IsActive)
-                return BadRequest(new { ok = false, message = "Sai tài kho?n, m?t kh?u ho?c tài kho?n b? khóa!" });
+                return BadRequest(new { ok = false, message = "Sai tài khoản, mật khẩu hoặc tài khoản bị khóa!" });
 
             if (!_passwordHasher.Verify(req.Password, accountInfo.Account.Password))
-                return BadRequest(new { ok = false, message = "Sai tài kho?n, m?t kh?u ho?c tài kho?n b? khóa!" });
+                return BadRequest(new { ok = false, message = "Sai tài khoản, mật khẩu hoặc tài khoản bị khóa!" });
 
             if (_passwordHasher.NeedsRehash(accountInfo.Account.Password))
             {
@@ -72,7 +72,7 @@ namespace VNL_FastFood.Server.Controllers
             return Ok(new
             {
                 ok = true,
-                message = "??ng nh?p thành công",
+                message = "Đăng nhập thành công",
                 accessToken,
                 expiresIn = 480 * 60,
                 account = new
@@ -91,7 +91,7 @@ namespace VNL_FastFood.Server.Controllers
         public async Task<IActionResult> CustomerRegister([FromBody] CustomerRegRequest req)
         {
             if (await _context.Customers.AnyAsync(c => c.Phone == req.Phone || c.Email == req.Email))
-                return BadRequest(new { ok = false, message = "S? ?i?n tho?i ho?c Email ?ă t?n t?i!" });
+                return BadRequest(new { ok = false, message = "Số điện thoại hoặc Email đã tồn tại!" });
 
             var cus = new Customer
             {
@@ -110,7 +110,7 @@ namespace VNL_FastFood.Server.Controllers
             return Ok(new
             {
                 ok = true,
-                message = "T?o tài kho?n thành công!",
+                message = "Tạo tài khoản thành công!",
                 accessToken,
                 accountId = cus.CustomerID,
                 account = new
@@ -132,7 +132,7 @@ namespace VNL_FastFood.Server.Controllers
                 .FirstOrDefaultAsync(c => c.Email == req.EmailOrPhone || c.Phone == req.EmailOrPhone);
 
             if (cus == null || !_passwordHasher.Verify(req.Password, cus.Password))
-                return BadRequest(new { ok = false, message = "Email/S?T ho?c m?t kh?u ch?a ?úng." });
+                return BadRequest(new { ok = false, message = "Email/SĐT hoặc mật khẩu chưa đúng." });
 
             if (_passwordHasher.NeedsRehash(cus.Password))
             {
@@ -146,7 +146,7 @@ namespace VNL_FastFood.Server.Controllers
             return Ok(new
             {
                 ok = true,
-                message = "??ng nh?p thành công",
+                message = "Đăng nhập thành công",
                 accessToken,
                 account = new
                 {
@@ -229,9 +229,74 @@ namespace VNL_FastFood.Server.Controllers
             if (OtpStore.TryGetValue(key, out var entry) && entry.ExpiresAt > DateTime.UtcNow && entry.Otp == req.Otp)
             {
                 OtpStore.Remove(key);
-                return Ok(new { ok = true, message = "Xác th?c thành công!" });
+                return Ok(new { ok = true, message = "Xác thực thành công!" });
             }
-            return BadRequest(new { ok = false, message = "Mă xác nh?n không h?p l? ho?c ?ă h?t h?n." });
+            return BadRequest(new { ok = false, message = "Mã xác nhận không hợp lệ hoặc đã hết hạn." });
+        }
+
+        [Authorize(Policy = AuthPolicies.Staff)]
+        [HttpPut("staff-profile")]
+        public async Task<IActionResult> UpdateStaffProfile([FromBody] UpdateStaffProfileRequest req)
+        {
+            var phone = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value 
+                        ?? User.FindFirst(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Sub)?.Value;
+            
+            if (string.IsNullOrEmpty(phone))
+                return Unauthorized(new { ok = false, message = "Không xác định được danh tính nhân viên." });
+
+            var staffInfo = await (from u in _context.Users
+                                   join a in _context.Accounts on u.PhoneNumber equals a.UserPhone
+                                   join r in _context.Roles on u.RoleID equals r.RoleID
+                                   join s in _context.Stores on u.StoreID equals s.StoreID
+                                   where u.PhoneNumber == phone
+                                   select new { User = u, Account = a, Role = r, Store = s })
+                                  .FirstOrDefaultAsync();
+
+            if (staffInfo == null)
+                return NotFound(new { ok = false, message = "Không tìm thấy tài khoản nhân viên." });
+
+            // Cập nhật mật khẩu nếu được yêu cầu
+            if (!string.IsNullOrEmpty(req.NewPassword))
+            {
+                if (string.IsNullOrEmpty(req.CurrentPassword))
+                    return BadRequest(new { ok = false, message = "Vui lòng nhập mật khẩu hiện tại." });
+
+                if (!_passwordHasher.Verify(req.CurrentPassword, staffInfo.Account.Password))
+                    return BadRequest(new { ok = false, message = "Mật khẩu hiện tại chưa chính xác." });
+
+                if (req.NewPassword.Length < 6)
+                    return BadRequest(new { ok = false, message = "Mật khẩu mới phải có ít nhất 6 ký tự." });
+
+                staffInfo.Account.Password = _passwordHasher.Hash(req.NewPassword);
+            }
+
+            // Cập nhật thông tin cá nhân
+            if (!string.IsNullOrEmpty(req.FullName))
+                staffInfo.User.FullName = req.FullName.Trim();
+
+            if (!string.IsNullOrEmpty(req.Email))
+                staffInfo.User.Email = req.Email.Trim();
+
+            await _context.SaveChangesAsync();
+
+            var roleFrontend = RoleMapper.ToFrontendRole(staffInfo.User.RoleID);
+
+            return Ok(new
+            {
+                ok = true,
+                message = "Cập nhật thông tin cá nhân thành công.",
+                account = new
+                {
+                    id = staffInfo.User.PhoneNumber,
+                    username = staffInfo.Account.Username,
+                    fullName = staffInfo.User.FullName,
+                    email = staffInfo.User.Email,
+                    phone = staffInfo.User.PhoneNumber,
+                    role = roleFrontend,
+                    branchId = staffInfo.User.StoreID,
+                    branchName = staffInfo.Store.StoreName
+                }
+            });
         }
     }
 
@@ -253,5 +318,12 @@ namespace VNL_FastFood.Server.Controllers
     {
         public string EmailOrPhone { get; set; } = string.Empty;
         public string Password { get; set; } = string.Empty;
+    }
+    public class UpdateStaffProfileRequest
+    {
+        public string FullName { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public string CurrentPassword { get; set; } = string.Empty;
+        public string NewPassword { get; set; } = string.Empty;
     }
 }

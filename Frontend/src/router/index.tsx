@@ -1,4 +1,4 @@
-import { createBrowserRouter } from 'react-router-dom';
+import { Navigate, createBrowserRouter } from 'react-router-dom';
 import { MainLayout } from '../components/layout/MainLayout';
 import { StaffLayout } from '../components/layout/StaffLayout';
 import { DeliveryLayout } from '../components/layout/DeliveryLayout';
@@ -8,7 +8,6 @@ import { StaffLoginPage } from '../features/auth/pages/StaffLoginPage';
 import { StaffProfilePage } from '../features/auth/pages/StaffProfilePage';
 import { PosPage } from '../features/pos/pages/PosPage';
 import { OnlineOrdersPage } from '../features/online-orders/pages/OnlineOrdersPage';
-import { SettingPage } from '../features/settings/pages/SettingPage';
 import { ShiftSummaryPage } from '../features/shifts/pages/ShiftSummaryPage';
 import { MockPaymentPage } from '../features/pos/pages/MockPaymentPage';
 
@@ -48,7 +47,7 @@ import { OperationsDirectorMasterMenuPage } from '../features/operations-directo
 import { OperationsDirectorSupplyMasterPage } from '../features/operations-director/pages/OperationsDirectorSupplyMasterPage';
 import { OperationsDirectorSupplyApprovalPage } from '../features/operations-director/pages/OperationsDirectorSupplyApprovalPage';
 import { OperationsDirectorReportsPage } from '../features/operations-director/pages/OperationsDirectorReportsPage';
-import { OperationsDirectorAccessPolicyPage } from '../features/operations-director/pages/OperationsDirectorAccessPolicyPage';
+import { OperationsDirectorPromotionsPage } from '../features/operations-director/pages/OperationsDirectorPromotionsPage';
 
 export const router = createBrowserRouter([
   {
@@ -68,7 +67,7 @@ export const router = createBrowserRouter([
       { path: 'pos', element: <PosPage /> },
       { path: 'online-orders', element: <OnlineOrdersPage /> },
       { path: 'shifts', element: <ShiftSummaryPage /> },
-      { path: 'settings', element: <SettingPage /> },
+      { path: 'settings', element: <Navigate to="/staff/pos" replace /> },
       { path: 'profile', element: <StaffProfilePage /> },
       {
         path: 'manager',
@@ -96,7 +95,8 @@ export const router = createBrowserRouter([
           { path: 'supply-master', element: <OperationsDirectorSupplyMasterPage /> },
           { path: 'supply-approval', element: <OperationsDirectorSupplyApprovalPage /> },
           { path: 'reports', element: <OperationsDirectorReportsPage /> },
-          { path: 'access-policy', element: <OperationsDirectorAccessPolicyPage /> },
+          { path: 'promotions', element: <OperationsDirectorPromotionsPage /> },
+          { path: 'access-policy', element: <Navigate to="/staff/operations/dashboard" replace /> },
           { path: 'profile', element: <StaffProfilePage /> },
         ],
       },

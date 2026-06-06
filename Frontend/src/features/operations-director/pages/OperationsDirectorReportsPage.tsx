@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { OperationsDirectorPageHeading, OperationsDirectorSection, OperationsDirectorStatCard } from '../components/OperationsDirectorPrimitives';
 import { useOperationsDirectorStore } from '../store/operationsDirectorStore';
 import type { ReportPeriod } from '../types';
@@ -17,6 +17,11 @@ export function OperationsDirectorReportsPage() {
   const branchPerformance = useOperationsDirectorStore((state) => state.branchPerformance);
   const bestSellers = useOperationsDirectorStore((state) => state.bestSellers);
   const operationKpis = useOperationsDirectorStore((state) => state.operationKpis);
+  const fetchReportsData = useOperationsDirectorStore((state) => state.fetchReportsData);
+
+  useEffect(() => {
+    void fetchReportsData(period);
+  }, [period, fetchReportsData]);
 
   const currentStats = revenueStats.find((item) => item.period === period) ?? revenueStats[0];
   const maxContribution = Math.max(...bestSellers.map((item) => item.contributionRate), 1);
@@ -26,7 +31,6 @@ export function OperationsDirectorReportsPage() {
       <OperationsDirectorPageHeading
         eyebrow="Strategic reports"
         title="Báo cáo & phân tích chiến lược"
-        description="Theo dõi doanh thu toàn chuỗi, hiệu suất chi nhánh, bestseller và KPI vận hành."
         action={
           <select className="sm-select" value={period} onChange={(event) => setPeriod(event.target.value as ReportPeriod)}>
             {Object.entries(periodLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -42,10 +46,10 @@ export function OperationsDirectorReportsPage() {
         <OperationsDirectorStatCard label="Số KPI" value={operationKpis.length} hint="Bộ chỉ số vận hành" icon="ti-medall" />
       </div>
 
-      <OperationsDirectorSection title="So sánh hiệu suất chi nhánh" description="Bảng tổng hợp doanh thu, đơn hàng, tốc độ chuẩn bị và đánh giá khách hàng.">
+      <OperationsDirectorSection title="So sánh hiệu suất chi nhánh">
         <div className="sm-table-wrap">
           <table className="sm-table">
-            <thead><tr><th>Chi nhánh</th><th>Doanh thu</th><th>Đơn hàng</th><th>Tăng trưởng</th><th>Tỷ lệ hủy</th><th>Chuẩn bị TB</th><th>Rating</th></tr></thead>
+            <thead><tr><th>Chi nhánh</th><th>Doanh thu</th><th>Đơn hàng</th><th>Tăng trưởng</th><th>Tỷ lệ hủy</th><th>Rating</th></tr></thead>
             <tbody>
               {branchPerformance.map((branch) => (
                 <tr key={branch.branchId}>
@@ -54,7 +58,6 @@ export function OperationsDirectorReportsPage() {
                   <td>{branch.orders}</td>
                   <td><span className={branch.growthRate >= 0 ? 'sm-badge sm-badge--green' : 'sm-badge sm-badge--red'}>{branch.growthRate}%</span></td>
                   <td>{branch.cancellationRate}%</td>
-                  <td>{branch.avgPreparationTime} phút</td>
                   <td>{branch.customerRating || '—'}/5</td>
                 </tr>
               ))}
@@ -64,7 +67,7 @@ export function OperationsDirectorReportsPage() {
       </OperationsDirectorSection>
 
       <div className="sm-grid sm-grid--two">
-        <OperationsDirectorSection title="Bestseller toàn hệ thống" description="Xếp hạng món theo số lượng bán và tỷ trọng đóng góp.">
+        <OperationsDirectorSection title="Bestseller toàn hệ thống">
           {bestSellers.map((item, index) => (
             <div className="sm-chart-row" key={item.productId}>
               <strong>#{index + 1} {item.productName}</strong>
@@ -74,7 +77,7 @@ export function OperationsDirectorReportsPage() {
           ))}
         </OperationsDirectorSection>
 
-        <OperationsDirectorSection title="KPI vận hành" description="Đối chiếu giá trị thực tế với mục tiêu chiến lược.">
+        <OperationsDirectorSection title="KPI vận hành">
           <div className="sm-grid">
             {operationKpis.map((kpi) => {
               const percent = kpi.name.includes('Tỷ lệ hủy') || kpi.name.includes('hết món')

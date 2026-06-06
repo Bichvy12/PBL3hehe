@@ -285,7 +285,7 @@ export const customerApi = {
 
 export const promotionApi = {
   getActive: () =>
-    axiosClient.get<ApiPromotion[]>('/Promotion/active').then((r) => r.data ?? []),
+    axiosClient.get<ApiPromotion[]>('/Promotion/active', { params: { channel: 'pos' } }).then((r) => r.data ?? []),
 };
 
 // ─── Dish API ─────────────────────────────────────────────────

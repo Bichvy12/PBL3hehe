@@ -84,7 +84,6 @@ export function StoreManagerInventoryPage() {
       <StoreManagerPageHeading
         eyebrow="Branch inventory"
         title="Quản lý tồn kho chi nhánh"
-        description="Theo dõi số lượng nguyên liệu, ngưỡng cảnh báo, tạo yêu cầu nhập hàng và báo cáo thiếu hụt/hư hỏng cho chi nhánh hiện tại."
       />
 
       <div className="sm-grid sm-grid--two">

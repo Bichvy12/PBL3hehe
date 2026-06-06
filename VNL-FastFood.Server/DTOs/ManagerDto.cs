@@ -78,4 +78,20 @@ namespace VNL_FastFood.Server.DTOs
     {
         public string Status { get; set; } = string.Empty;
     }
+
+    public class ManagerFeedbackDto
+    {
+        public int CustomerFeedbackID { get; set; }
+        public string BranchID { get; set; } = string.Empty;
+        public string CustomerName { get; set; } = string.Empty;
+        public int Rating { get; set; }
+        public string Content { get; set; } = string.Empty;
+        public string Status { get; set; } = string.Empty;
+        public DateTime CreatedAt { get; set; }
+    }
+
+    public class UpdateFeedbackStatusRequest
+    {
+        public string Status { get; set; } = string.Empty;
+    }
 }

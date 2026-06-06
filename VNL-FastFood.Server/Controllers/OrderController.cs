@@ -26,9 +26,10 @@ namespace VNL_FastFood.Server.Controllers
         [HttpGet("active")]
         public async Task<IActionResult> GetActiveOrder()
         {
+            var storeId = User.FindFirst("branchId")?.Value;
             var order = await _context.Orders
                 .Include(o => o.Items)
-                .Where(o => o.OrderType == "pos" && o.Status == "pending")
+                .Where(o => o.OrderType == "pos" && o.Status == "pending" && o.StoreID == storeId)
                 .OrderByDescending(o => o.CreatedAt)
                 .FirstOrDefaultAsync();
 
@@ -43,16 +44,19 @@ namespace VNL_FastFood.Server.Controllers
         [HttpPost]
         public async Task<IActionResult> CreateOrder()
         {
+            var storeId = User.FindFirst("branchId")?.Value;
             var activeShift = await _context.Shifts
-                .Where(s => s.Status == "open")
+                .Where(s => s.Status == "open" && s.StoreID == storeId)
                 .FirstOrDefaultAsync();
 
-            string? storeId = null;
             if (activeShift != null)
             {
                 var cashierUser = await _context.Users
                     .FirstOrDefaultAsync(u => u.PhoneNumber == activeShift.CashierPhone);
-                storeId = cashierUser?.StoreID;
+                if (cashierUser != null)
+                {
+                    storeId = cashierUser.StoreID;
+                }
             }
 
             var order = new Order
@@ -107,7 +111,7 @@ namespace VNL_FastFood.Server.Controllers
                 _context.OrderItems.Add(item);
             }
 
-            RecalculateOrder(order);
+            await RecalculateOrderAsync(order);
             await _context.SaveChangesAsync();
 
             // Load lại đơn để trả về
@@ -131,6 +135,7 @@ namespace VNL_FastFood.Server.Controllers
             if (req.Quantity <= 0)
             {
                 _context.OrderItems.Remove(item);
+                order.Items.Remove(item);
             }
             else
             {
@@ -138,7 +143,7 @@ namespace VNL_FastFood.Server.Controllers
                 item.LineTotal = item.UnitPrice * item.Quantity;
             }
 
-            RecalculateOrder(order);
+            await RecalculateOrderAsync(order);
             await _context.SaveChangesAsync();
 
             var updated = await _context.Orders.Include(o => o.Items).FirstAsync(o => o.OrderID == orderId);
@@ -159,7 +164,8 @@ namespace VNL_FastFood.Server.Controllers
             if (item == null) return NotFound(new { ok = false, message = "Không tìm thấy món ăn trong đơn." });
 
             _context.OrderItems.Remove(item);
-            RecalculateOrder(order);
+            order.Items.Remove(item);
+            await RecalculateOrderAsync(order);
             await _context.SaveChangesAsync();
 
             var updated = await _context.Orders.Include(o => o.Items).FirstAsync(o => o.OrderID == orderId);
@@ -195,6 +201,9 @@ namespace VNL_FastFood.Server.Controllers
             if (promotion == null || !promotion.IsActive)
                 return BadRequest(new { ok = false, message = "Mã giảm giá không tồn tại hoặc đã hết hạn." });
 
+            if (promotion.ApplicableChannel != "all" && promotion.ApplicableChannel.ToLower() != "pos")
+                return BadRequest(new { ok = false, message = "Khuyến mãi này không áp dụng cho kênh tại quầy." });
+
             if (order.Subtotal < promotion.MinSubtotal)
                 return BadRequest(new { ok = false, message = $"Đơn hàng chưa đạt tối thiểu {promotion.MinSubtotal:N0}đ để áp dụng." });
 
@@ -211,7 +220,7 @@ namespace VNL_FastFood.Server.Controllers
 
             order.PromotionID = promotion.PromotionID;
             order.PromotionDiscount = discount;
-            RecalculateOrder(order);
+            await RecalculateOrderAsync(order);
             await _context.SaveChangesAsync();
 
             var updated = await _context.Orders.Include(o => o.Items).FirstAsync(o => o.OrderID == orderId);
@@ -230,7 +239,7 @@ namespace VNL_FastFood.Server.Controllers
 
             order.PromotionID = null;
             order.PromotionDiscount = 0;
-            RecalculateOrder(order);
+            await RecalculateOrderAsync(order);
             await _context.SaveChangesAsync();
 
             var updated = await _context.Orders.Include(o => o.Items).FirstAsync(o => o.OrderID == orderId);
@@ -263,7 +272,7 @@ namespace VNL_FastFood.Server.Controllers
             order.RedeemedPoints = req.Points;
             order.CustomerPointsSnapshot = customer.LoyaltyPoints;
             order.LoyaltyDiscount = discount;
-            RecalculateOrder(order);
+            await RecalculateOrderAsync(order);
             await _context.SaveChangesAsync();
 
             var updated = await _context.Orders.Include(o => o.Items).FirstAsync(o => o.OrderID == orderId);
@@ -282,7 +291,7 @@ namespace VNL_FastFood.Server.Controllers
 
             order.RedeemedPoints = null;
             order.LoyaltyDiscount = 0;
-            RecalculateOrder(order);
+            await RecalculateOrderAsync(order);
             await _context.SaveChangesAsync();
 
             var updated = await _context.Orders.Include(o => o.Items).FirstAsync(o => o.OrderID == orderId);
@@ -311,8 +320,9 @@ namespace VNL_FastFood.Server.Controllers
             // Gắn đơn hàng vào ca đang mở hiện tại nếu là đơn POS
             if (order.OrderType == "pos")
             {
+                var storeId = order.StoreID ?? User.FindFirst("branchId")?.Value;
                 var activeShift = await _context.Shifts
-                    .Where(s => s.Status == "open")
+                    .Where(s => s.Status == "open" && s.StoreID == storeId)
                     .FirstOrDefaultAsync();
                 if (activeShift != null)
                 {
@@ -363,6 +373,24 @@ namespace VNL_FastFood.Server.Controllers
         [HttpPost("create")]
         public async Task<IActionResult> CreateDeliveryOrder([FromBody] CreateDeliveryOrderRequest req)
         {
+            var storeId = req.StoreID;
+            if (string.IsNullOrEmpty(storeId) && !string.IsNullOrEmpty(req.DeliveryAddress))
+            {
+                var addr = req.DeliveryAddress.ToLower();
+                if (addr.Contains("đà nẵng") || addr.Contains("hòa khánh"))
+                {
+                    storeId = "CN_S003"; // Chi nhánh Đà Nẵng- Hòa Khánh Bắc
+                }
+                else if (addr.Contains("huế") || addr.Contains("lê lợi") || addr.Contains("hùng vương"))
+                {
+                    storeId = "S001"; // Chi nhánh Huế - Lê Lợi làm mặc định
+                }
+                else
+                {
+                    storeId = "S001"; // Mặc định chung
+                }
+            }
+
             var order = new Order
             {
                 OrderCode = $"DLV{DateTime.Now:yyMMddHHmmss}",
@@ -374,7 +402,7 @@ namespace VNL_FastFood.Server.Controllers
                 ShippingFee = req.ShippingFee,
                 CreatedAt = DateTime.Now,
                 PaymentMethod = string.IsNullOrEmpty(req.PaymentMethod) ? "cod" : req.PaymentMethod,
-                StoreID = req.StoreID,
+                StoreID = storeId,
                 DeliveryAddress = req.DeliveryAddress
             };
 
@@ -399,7 +427,42 @@ namespace VNL_FastFood.Server.Controllers
             }
 
             order.Subtotal = subtotal;
-            order.Total = subtotal + order.ShippingFee;
+
+            decimal discount = 0;
+            if (!string.IsNullOrEmpty(req.PromotionCode))
+            {
+                var now = DateTime.Now;
+                var promotion = await _context.Promotions
+                    .FirstOrDefaultAsync(p => p.Code.ToUpper() == req.PromotionCode.Trim().ToUpper() 
+                        && p.IsActive 
+                        && (p.StartDate == null || p.StartDate <= now)
+                        && (p.EndDate == null || p.EndDate >= now)
+                        && (p.ApplicableChannel == "all" || p.ApplicableChannel.ToLower() == "delivery"));
+                
+                if (promotion != null && subtotal >= promotion.MinSubtotal)
+                {
+                    var isFreeship = promotion.Code.ToUpper().Contains("FREESHIP");
+                    if (isFreeship)
+                    {
+                        discount = Math.Min(Math.Max(promotion.DiscountValue, 30000m), order.ShippingFee);
+                    }
+                    else
+                    {
+                        if (promotion.DiscountType == "percent")
+                        {
+                            discount = subtotal * promotion.DiscountValue / 100m;
+                        }
+                        else
+                        {
+                            discount = promotion.DiscountValue;
+                        }
+                    }
+                    order.PromotionID = promotion.PromotionID;
+                    order.PromotionDiscount = discount;
+                }
+            }
+
+            order.Total = Math.Max(subtotal + order.ShippingFee - discount, 0);
             order.Items = items;
 
             _context.Orders.Add(order);
@@ -478,8 +541,9 @@ namespace VNL_FastFood.Server.Controllers
             // Gắn đơn hàng vào ca đang mở hiện tại nếu là đơn POS
             if (order.OrderType == "pos")
             {
+                var storeId = order.StoreID;
                 var activeShift = await _context.Shifts
-                    .Where(s => s.Status == "open")
+                    .Where(s => s.Status == "open" && s.StoreID == storeId)
                     .FirstOrDefaultAsync();
                 if (activeShift != null)
                 {
@@ -614,12 +678,12 @@ namespace VNL_FastFood.Server.Controllers
                     unitPrice = i.UnitPrice,
                     quantity = i.Quantity
                 }).ToList(),
-                createdAt = order.CreatedAt.ToString("yyyy-MM-ddTHH:mm:ss.fffZ"),
+                createdAt = order.CreatedAt.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ"),
                 timeline = new[] {
                     new {
                         id = $"t-{order.OrderID}-1",
                         status = "new",
-                        time = order.CreatedAt.ToString("yyyy-MM-ddTHH:mm:ss.fffZ"),
+                        time = order.CreatedAt.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ"),
                         actor = "System"
                     }
                 }
@@ -674,11 +738,68 @@ namespace VNL_FastFood.Server.Controllers
         }
 
         // ========================================================
-        // HÀM TÍNH TOÁN LẠI ĐƠN HÀNG
+        // HÀM TÍNH TOÁN LẠI ĐƠN HÀNG (BẤT ĐỒNG BỘ)
         // ========================================================
-        private void RecalculateOrder(Order order)
+        private async Task RecalculateOrderAsync(Order order)
         {
             order.Subtotal = order.Items.Sum(i => i.LineTotal);
+
+            if (order.Subtotal == 0)
+            {
+                order.PromotionID = null;
+                order.PromotionDiscount = 0;
+                order.RedeemedPoints = null;
+                order.LoyaltyDiscount = 0;
+            }
+            else if (order.PromotionID.HasValue)
+            {
+                var promotion = await _context.Promotions.FindAsync(order.PromotionID.Value);
+                if (promotion != null)
+                {
+                    if (order.Subtotal < promotion.MinSubtotal)
+                    {
+                        order.PromotionID = null;
+                        order.PromotionDiscount = 0;
+                    }
+                    else
+                    {
+                        var isFreeship = promotion.Code.ToUpper().Contains("FREESHIP");
+                        if (isFreeship)
+                        {
+                            order.PromotionDiscount = Math.Min(Math.Max(promotion.DiscountValue, 30000m), order.ShippingFee);
+                        }
+                        else
+                        {
+                            if (promotion.DiscountType == "percent")
+                            {
+                                order.PromotionDiscount = order.Subtotal * promotion.DiscountValue / 100m;
+                            }
+                            else
+                            {
+                                order.PromotionDiscount = promotion.DiscountValue;
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (order.LoyaltyDiscount > 0 && order.RedeemedPoints.HasValue && !string.IsNullOrEmpty(order.CustomerPhone))
+            {
+                var customer = await _context.Customers.FirstOrDefaultAsync(c => c.Phone == order.CustomerPhone);
+                if (customer != null)
+                {
+                    if (order.RedeemedPoints.Value > customer.LoyaltyPoints)
+                    {
+                        order.RedeemedPoints = null;
+                        order.LoyaltyDiscount = 0;
+                    }
+                    else
+                    {
+                        order.LoyaltyDiscount = order.RedeemedPoints.Value * 100m;
+                    }
+                }
+            }
+
             order.VatAmount = 0; // VAT 0%
             order.Total = order.Subtotal + order.VatAmount + order.ShippingFee
                         - order.PromotionDiscount - order.LoyaltyDiscount;
@@ -722,34 +843,60 @@ namespace VNL_FastFood.Server.Controllers
                     .FirstOrDefaultAsync(m => m.Name == dishName);
                 if (masterItem == null) continue;
 
-                // Lấy BOM lines
-                var bomLines = await _context.BomLines
-                    .Where(b => b.MasterMenuItemID == masterItem.MasterMenuItemID)
-                    .ToListAsync();
+                // DANH SÁCH CÁC MÓN ĐƠN CẦN TRỪ KHO (Cặp: ID Món Đơn, Số Lượng Thực Tế)
+                var itemsToDeduct = new List<(int MasterMenuItemID, int Quantity)>();
 
-                foreach (var bom in bomLines)
+                if (masterItem.IsCombo)
                 {
-                    // Tính lượng tiêu hao: Quantity * BOM.Quantity * (1 + WastageRate/100)
-                    decimal usage = item.Quantity * bom.Quantity * (1 + bom.WastageRate / 100m);
+                    // Phân rã combo thành các món đơn thành phần
+                    var combo = await _context.ChainCombos
+                        .Include(c => c.Lines)
+                        .FirstOrDefaultAsync(c => c.Name == masterItem.Name);
 
-                    var inv = await _context.BranchInventories
-                        .FirstOrDefaultAsync(bi => bi.BranchID == branchId && bi.IngredientID == bom.IngredientID);
-
-                    if (inv != null)
+                    if (combo != null)
                     {
-                        inv.Quantity -= usage;
-                        inv.UpdatedAt = DateTime.Now;
-                    }
-                    else
-                    {
-                        // Tạo mới với số lượng âm (cảnh báo sẽ hiển thị trên dashboard)
-                        _context.BranchInventories.Add(new BranchInventory
+                        foreach (var line in combo.Lines)
                         {
-                            BranchID = branchId,
-                            IngredientID = bom.IngredientID,
-                            Quantity = -usage,
-                            UpdatedAt = DateTime.Now
-                        });
+                            itemsToDeduct.Add((line.MasterMenuItemID, item.Quantity));
+                        }
+                    }
+                }
+                else
+                {
+                    itemsToDeduct.Add((masterItem.MasterMenuItemID, item.Quantity));
+                }
+
+                // Trừ kho nguyên vật liệu cho từng món đơn
+                foreach (var target in itemsToDeduct)
+                {
+                    var bomLines = await _context.BomLines
+                        .Where(b => b.MasterMenuItemID == target.MasterMenuItemID)
+                        .ToListAsync();
+
+                    foreach (var bom in bomLines)
+                    {
+                        // Tính lượng tiêu hao: Quantity * BOM.Quantity * (1 + WastageRate/100)
+                        decimal usage = target.Quantity * bom.Quantity * (1 + bom.WastageRate / 100m);
+
+                        var inv = await _context.BranchInventories
+                            .FirstOrDefaultAsync(bi => bi.BranchID == branchId && bi.IngredientID == bom.IngredientID);
+
+                        if (inv != null)
+                        {
+                            inv.Quantity -= usage;
+                            inv.UpdatedAt = DateTime.Now;
+                        }
+                        else
+                        {
+                            // Tạo mới với số lượng âm (cảnh báo sẽ hiển thị trên dashboard)
+                            _context.BranchInventories.Add(new BranchInventory
+                            {
+                                BranchID = branchId,
+                                IngredientID = bom.IngredientID,
+                                Quantity = -usage,
+                                UpdatedAt = DateTime.Now
+                            });
+                        }
                     }
                 }
             }
@@ -848,6 +995,7 @@ namespace VNL_FastFood.Server.Controllers
         public string? PaymentMethod { get; set; }
         public string? StoreID { get; set; }
         public string? DeliveryAddress { get; set; }
+        public string? PromotionCode { get; set; }
         public List<DeliveryOrderItemRequest> Items { get; set; } = new();
     }
 

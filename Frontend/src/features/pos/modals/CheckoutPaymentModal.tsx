@@ -280,10 +280,12 @@ export function CheckoutPaymentModal({
                     background: '#FFFFFF',
                     display: 'grid',
                     placeItems: 'center',
+                    textAlign: 'center',
                     fontSize: '0.82rem',
                     fontWeight: 900,
                     color: activeMethodMeta.color,
                     border: `1px solid ${activeMethodMeta.color}`,
+                    padding: '0 4px',
                   }}
                 >
                   {activeMethodMeta.label.toUpperCase()}

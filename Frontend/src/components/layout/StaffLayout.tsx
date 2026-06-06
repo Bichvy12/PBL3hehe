@@ -6,7 +6,6 @@ const primaryNavItems = [
   { to: '/staff/pos', label: 'POS', iconClass: 'ti-shopping-cart-full' },
   { to: '/staff/online-orders', label: 'Đơn online', iconClass: 'ti-truck' },
   { to: '/staff/shifts', label: 'Ca làm việc', iconClass: 'ti-timer' },
-  { to: '/staff/settings', label: 'Thiết lập', iconClass: 'ti-settings' },
   { to: '/staff/profile', label: 'Thông tin cá nhân', iconClass: 'ti-user' },
 ] as const;
 

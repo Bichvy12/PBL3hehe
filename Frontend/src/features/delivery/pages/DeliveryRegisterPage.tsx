@@ -38,18 +38,14 @@ export function DeliveryRegisterPage() {
     firstName: '',
     lastName: '',
     contactNumber: '',
-    marketingEmail: true,
+    marketingEmail: false,
     marketingSms: false,
     loyalty: true,
     acceptedTerms: false,
   });
   const [errors, setErrors] = useState<Partial<Record<keyof RegisterFormState, string>>>({});
   const [submitMessage, setSubmitMessage] = useState('');
-  const [verificationOpen, setVerificationOpen] = useState(false);
-  const [enteredCode, setEnteredCode] = useState('');
-  const [verificationError, setVerificationError] = useState('');
-  const [isSendingOtp, setIsSendingOtp] = useState(false);
-  const [debugOtp, setDebugOtp] = useState('');
+  const [isRegistering, setIsRegistering] = useState(false);
 
   const passwordHint = useMemo(
     () => 'Mật khẩu phải từ 6 đến 128 ký tự, có ít nhất 1 chữ hoa, 1 chữ thường và 1 số.',
@@ -60,7 +56,6 @@ export function DeliveryRegisterPage() {
     setForm((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: undefined }));
     setSubmitMessage('');
-    setVerificationError('');
   };
 
   const validate = () => {
@@ -92,55 +87,28 @@ export function DeliveryRegisterPage() {
     event.preventDefault();
     if (!validate()) return;
 
-    setIsSendingOtp(true);
-    setSubmitMessage('Đang gửi mã xác nhận...');
+    setIsRegistering(true);
+    setSubmitMessage('Đang tạo tài khoản...');
     try {
-      const res = await axiosClient.post('/auth/send-otp', { email: form.email });
-      if (res.data.ok) {
-        setSubmitMessage('Mi hãy kiểm tra Email/SMS và nhập mã xác nhận để hoàn tất tạo tài khoản.');
-        setEnteredCode('');
-        setVerificationError('');
-        setDebugOtp(res.data.debug_otp || '');
-        setVerificationOpen(true);
-      } else {
-        setSubmitMessage(res.data.message || 'Lỗi gửi OTP.');
+      const result = await registerAccount({
+        email: form.email,
+        password: form.password,
+        firstName: form.firstName,
+        lastName: form.lastName,
+        contactNumber: form.contactNumber,
+        marketingEmail: form.marketingEmail,
+        marketingSms: form.marketingSms,
+        loyalty: form.loyalty,
+      });
+
+      setSubmitMessage(result.message);
+      if (result.ok) {
+        navigate('/delivery/account/address-book/new');
       }
     } catch (error: any) {
       setSubmitMessage(error.response?.data?.message || 'Không thể kết nối với server.');
     } finally {
-      setIsSendingOtp(false);
-    }
-  };
-
-  const handleVerifyCode = async () => {
-    setVerificationError('Đang xác thực...');
-    try {
-      const verifyRes = await axiosClient.post('/auth/verify-otp', { email: form.email, otp: enteredCode.trim() });
-      if (verifyRes.data.ok) {
-        const result = await registerAccount({
-          email: form.email,
-          password: form.password,
-          firstName: form.firstName,
-          lastName: form.lastName,
-          contactNumber: form.contactNumber,
-          marketingEmail: form.marketingEmail,
-          marketingSms: form.marketingSms,
-          loyalty: form.loyalty,
-        });
-
-        setSubmitMessage(result.message);
-        if (!result.ok) {
-          setVerificationError(result.message);
-          return;
-        }
-
-        setVerificationOpen(false);
-        navigate('/delivery/account/address-book/new');
-      } else {
-        setVerificationError(verifyRes.data.message || 'Xác thực thất bại.');
-      }
-    } catch (error: any) {
-      setVerificationError(error.response?.data?.message || 'Mã xác nhận chưa đúng. Mi nhập lại giúp tao.');
+      setIsRegistering(false);
     }
   };
 
@@ -151,17 +119,17 @@ export function DeliveryRegisterPage() {
           <div>
             <p className="delivery-page-shell__eyebrow">Create Account</p>
             <h1 className="delivery-register-hero__title">Create your VNL FastFood account</h1>
-            <p className="delivery-register-hero__text">
-              Trang này bám đúng luồng nghiệp vụ khách hàng: tạo tài khoản trước, sau đó thêm địa chỉ giao hàng rồi mới bắt đầu đặt món. {currentUserId ? 'Hiện mi đã đăng nhập, nhưng vẫn có thể tạo account demo mới để test.' : ''}
-            </p>
+            {currentUserId ? (
+              <p className="delivery-register-hero__text">
+                Hiện mi đã đăng nhập, nhưng vẫn có thể tạo account demo mới để test.
+              </p>
+            ) : null}
           </div>
 
           <div className="delivery-register-hero__aside">
-            <strong>Đã có tài khoản?</strong>
-            <p>Dùng account demo để test nhanh: lan.nguyen@example.com / VnlFastfood1</p>
-            <div className="delivery-register-hero__actions">
-              <Link className="delivery-secondary-button" to="/delivery">Về trang chủ</Link>
-              <Link className="delivery-primary-button" to="/delivery/menu">Xem public menu</Link>
+            <div className="delivery-register-hero__actions" style={{ display: 'flex', flexDirection: 'row', width: '100%', gap: '8px', marginTop: 0 }}>
+              <Link className="delivery-secondary-button" to="/delivery" style={{ flex: 1, padding: '0 4px', minWidth: 0, whiteSpace: 'nowrap', fontSize: '0.85rem' }}>Về trang chủ</Link>
+              <Link className="delivery-primary-button" to="/delivery/menu" style={{ flex: 1, padding: '0 4px', minWidth: 0, whiteSpace: 'nowrap', fontSize: '0.85rem' }}>Xem public menu</Link>
             </div>
           </div>
         </div>
@@ -229,16 +197,6 @@ export function DeliveryRegisterPage() {
 
             <div className="delivery-register-consent">
               <label className="delivery-check-row">
-                <input type="checkbox" checked={form.marketingEmail} onChange={(event) => setField('marketingEmail', event.target.checked)} />
-                <span>Nhận ưu đãi và thông tin chiến dịch qua Email.</span>
-              </label>
-
-              <label className="delivery-check-row">
-                <input type="checkbox" checked={form.marketingSms} onChange={(event) => setField('marketingSms', event.target.checked)} />
-                <span>Nhận thông báo qua SMS.</span>
-              </label>
-
-              <label className="delivery-check-row">
                 <input type="checkbox" checked={form.loyalty} onChange={(event) => setField('loyalty', event.target.checked)} />
                 <span>Tham gia loyalty program để lưu lịch sử và ưu đãi cá nhân.</span>
               </label>
@@ -253,54 +211,9 @@ export function DeliveryRegisterPage() {
 
           <div className="delivery-register-submit">
             {submitMessage ? <p className="delivery-register-submit__message">{submitMessage}</p> : null}
-            <button type="submit" className="delivery-primary-button" disabled={isSendingOtp}>{isSendingOtp ? 'Đang xử lý...' : 'Create Account'}</button>
+            <button type="submit" className="delivery-primary-button" disabled={isRegistering}>{isRegistering ? 'Đang đăng ký...' : 'Create Account'}</button>
           </div>
         </form>
-        {verificationOpen ? (
-          <div className="delivery-register-code-modal" role="dialog" aria-modal="true" aria-labelledby="delivery-register-code-title">
-            <div className="delivery-register-code-modal__dialog">
-              <div className="delivery-register-code-modal__header">
-                <div>
-                  <h3 id="delivery-register-code-title">Verify account</h3>
-                  <p>Mi vừa bấm Create Account. Giờ nhập mã code để xác nhận rồi mới hoàn tất tạo tài khoản.</p>
-                </div>
-                <button type="button" className="delivery-register-code-modal__close" onClick={() => setVerificationOpen(false)} aria-label="Close verification dialog">
-                  ×
-                </button>
-              </div>
-
-              <div className="delivery-form__field">
-                <span className="delivery-home-page__label">Verification code</span>
-                <input
-                  className="delivery-home-page__input delivery-register-code-modal__code"
-                  value={enteredCode}
-                  onChange={(event) => {
-                    setEnteredCode(event.target.value.replace(/\D/g, '').slice(0, 6));
-                    setVerificationError('');
-                  }}
-                  placeholder="------"
-                  inputMode="numeric"
-                  autoFocus
-                />
-              </div>
-
-              <p className="delivery-register-code-modal__note">
-                Hệ thống gửi mã OTP về email trên form (API /auth/send-otp).
-                {debugOtp ? <span style={{ display: 'block', color: '#16A34A', marginTop: 6, fontWeight: 700 }}>[MÔI TRƯỜNG DEV] Mã OTP của bạn là: {debugOtp}</span> : null}
-              </p>
-              {verificationError ? <p className="delivery-form__error">{verificationError}</p> : null}
-
-              <div className="delivery-register-code-modal__actions">
-                <button type="button" className="delivery-secondary-button" onClick={() => handleSubmit({ preventDefault: () => {} } as any)}>
-                  Resend Code
-                </button>
-                <button type="button" className="delivery-primary-button" onClick={handleVerifyCode}>
-                  Verify & Create Account
-                </button>
-              </div>
-            </div>
-          </div>
-        ) : null}
       </div>
     </main>
   );

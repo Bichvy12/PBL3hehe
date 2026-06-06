@@ -30,12 +30,18 @@ export function StoreManagerAnalyticsPage() {
 
   const [from, setFrom] = useState(defaultFrom);
   const [to, setTo] = useState(defaultTo);
+  const [viewMode, setViewMode] = useState<'daily' | 'monthly'>('daily');
+  const [selectedYear, setSelectedYear] = useState(() => new Date().getFullYear());
 
   const handleFetch = useCallback(() => {
-    fetchAnalytics(from, to);
-  }, [fetchAnalytics, from, to]);
+    if (viewMode === 'daily') {
+      fetchAnalytics(from, to);
+    } else {
+      fetchAnalytics(`${selectedYear}-01-01`, `${selectedYear}-12-31`);
+    }
+  }, [fetchAnalytics, from, to, viewMode, selectedYear]);
 
-  // Fetch on mount and when dates change
+  // Fetch on mount and when dates/year change
   useEffect(() => {
     handleFetch();
   }, [handleFetch]);
@@ -44,6 +50,39 @@ export function StoreManagerAnalyticsPage() {
   const orderCount = revenueData?.orderCount ?? 0;
   const averageOrderValue = revenueData?.averageOrderValue ?? 0;
   const dailyRevenue = revenueData?.dailyRevenue ?? [];
+
+  const monthlyRevenue = useMemo(() => {
+    // Generate 12 months for the selected year
+    const months = Array.from({ length: 12 }, (_, i) => {
+      const monthNum = i + 1;
+      const monthStr = monthNum < 10 ? `0${monthNum}` : `${monthNum}`;
+      return {
+        date: `${selectedYear}-${monthStr}`,
+        amount: 0,
+        orders: 0,
+      };
+    });
+
+    // Populate data from dailyRevenue
+    dailyRevenue.forEach((day) => {
+      const parts = day.date.split('-');
+      if (parts.length === 3) {
+        const year = parts[0];
+        const month = parts[1];
+        if (year === String(selectedYear)) {
+          const monthIndex = parseInt(month, 10) - 1;
+          if (monthIndex >= 0 && monthIndex < 12) {
+            months[monthIndex].amount += day.amount;
+            months[monthIndex].orders += day.orders;
+          }
+        }
+      }
+    });
+
+    return months;
+  }, [dailyRevenue, selectedYear]);
+
+  const chartData = viewMode === 'daily' ? dailyRevenue : monthlyRevenue;
 
   const sortedTopDishes = useMemo(
     () => [...topDishes].sort((a, b) => b.totalRevenue - a.totalRevenue),
@@ -59,23 +98,43 @@ export function StoreManagerAnalyticsPage() {
       <StoreManagerPageHeading
         eyebrow="Food sales analytics"
         title="Thống kê & phân tích món ăn"
-        description="Theo dõi số lượng bán, doanh thu theo món, tỷ lệ đóng góp doanh thu và xếp hạng bestseller trong phạm vi chi nhánh hiện tại."
         action={
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <input
-              className="sm-input"
-              type="date"
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
-            />
-            <span>→</span>
-            <input
-              className="sm-input"
-              type="date"
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-            />
-          </div>
+          viewMode === 'daily' ? (
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <input
+                className="sm-input"
+                type="date"
+                value={from}
+                onChange={(e) => setFrom(e.target.value)}
+              />
+              <span>→</span>
+              <input
+                className="sm-input"
+                type="date"
+                value={to}
+                onChange={(e) => setTo(e.target.value)}
+              />
+            </div>
+          ) : (
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <span style={{ fontWeight: 800, fontSize: '0.88rem', color: '#475467' }}>Chọn năm thống kê:</span>
+              <select
+                className="sm-select"
+                value={selectedYear}
+                onChange={(e) => setSelectedYear(Number(e.target.value))}
+                style={{ minWidth: 120, fontWeight: 700 }}
+              >
+                {Array.from({ length: 4 }, (_, i) => {
+                  const y = new Date().getFullYear() - i;
+                  return (
+                    <option key={y} value={y}>
+                      Năm {y}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+          )
         }
       />
 
@@ -94,47 +153,132 @@ export function StoreManagerAnalyticsPage() {
           <section className="sm-card">
             <div className="sm-toolbar">
               <div>
-                <p className="sm-eyebrow">Daily revenue</p>
-                <h2 style={{ margin: 0 }}>Doanh thu theo ngày</h2>
+                <p className="sm-eyebrow">{viewMode === 'daily' ? 'Daily revenue' : 'Monthly revenue'}</p>
+                <h2 style={{ margin: 0 }}>
+                  {viewMode === 'daily' ? 'Doanh thu theo ngày' : 'Doanh thu theo tháng'}
+                </h2>
               </div>
-              <span className="sm-badge sm-badge--gray">{formatDisplayDate(from)} → {formatDisplayDate(to)}</span>
+              <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+                <div style={{ display: 'flex', gap: 4, background: '#eef2f6', padding: 4, borderRadius: 12 }}>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('daily')}
+                    style={{
+                      border: 'none',
+                      background: viewMode === 'daily' ? '#fff' : 'transparent',
+                      color: viewMode === 'daily' ? '#1c1c1c' : '#64748b',
+                      fontWeight: viewMode === 'daily' ? 800 : 500,
+                      padding: '6px 12px',
+                      borderRadius: 8,
+                      fontSize: '0.82rem',
+                      cursor: 'pointer',
+                      boxShadow: viewMode === 'daily' ? '0 2px 4px rgba(0,0,0,0.06)' : 'none',
+                      transition: 'all 0.18s ease',
+                    }}
+                  >
+                    Theo ngày
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('monthly')}
+                    style={{
+                      border: 'none',
+                      background: viewMode === 'monthly' ? '#fff' : 'transparent',
+                      color: viewMode === 'monthly' ? '#1c1c1c' : '#64748b',
+                      fontWeight: viewMode === 'monthly' ? 800 : 500,
+                      padding: '6px 12px',
+                      borderRadius: 8,
+                      fontSize: '0.82rem',
+                      cursor: 'pointer',
+                      boxShadow: viewMode === 'monthly' ? '0 2px 4px rgba(0,0,0,0.06)' : 'none',
+                      transition: 'all 0.18s ease',
+                    }}
+                  >
+                    Theo tháng
+                  </button>
+                </div>
+                <span className="sm-badge sm-badge--gray">
+                  {viewMode === 'daily' 
+                    ? `${formatDisplayDate(from)} → ${formatDisplayDate(to)}` 
+                    : `Năm ${selectedYear}`}
+                </span>
+              </div>
             </div>
-            {dailyRevenue.length > 0 ? (
-              <div className="sm-column-chart">
-                {dailyRevenue.map((day) => {
-                  const maxDailyAmount = Math.max(...dailyRevenue.map((d) => d.amount), 1);
-                  const barHeight = Math.max(6, Math.round((day.amount / maxDailyAmount) * 75));
-                  const parts = day.date.split('-');
-                  const formattedDate = parts.length === 3 ? `${parts[2]}-${parts[1]}-${parts[0]}` : day.date;
-                  const shortDate = parts.length === 3 ? `${parts[2]}/${parts[1]}` : day.date;
-                  return (
-                    <div className="sm-column-chart__item" key={day.date}>
-                      <div className="sm-column-chart__bar-wrap">
-                        <div className="sm-column-chart__tooltip">
-                          <span style={{ fontSize: '0.68rem', fontWeight: 600, color: '#94a3b8', display: 'block', borderBottom: '1px solid rgba(255,255,255,0.1)', width: '100%', paddingBottom: '2px', marginBottom: '2px', textAlign: 'center' }}>
-                            {formattedDate}
-                          </span>
-                          <span style={{ fontSize: '0.8rem', fontWeight: 900, color: '#ffffff', display: 'block', textAlign: 'center' }}>
-                            {formatVnd(day.amount)}
-                          </span>
-                          <span style={{ fontSize: '0.68rem', color: '#cbd5e1', display: 'block', textAlign: 'center' }}>
-                            {day.orders} đơn
-                          </span>
+            {chartData.length > 0 ? (
+              <div>
+                <div className="sm-column-chart">
+                  {chartData.map((item) => {
+                    const maxAmount = Math.max(...chartData.map((d) => d.amount), 1);
+                    const barHeight = Math.max(6, Math.round((item.amount / maxAmount) * 75));
+                    const isDaily = viewMode === 'daily';
+                    
+                    const formattedDate = isDaily 
+                      ? (item.date.split('-').length === 3 ? `${item.date.split('-')[2]}-${item.date.split('-')[1]}-${item.date.split('-')[0]}` : item.date)
+                      : `Tháng ${item.date.split('-')[1]}/${item.date.split('-')[0]}`;
+                    
+                    const shortDate = isDaily
+                      ? (item.date.split('-').length === 3 ? `${item.date.split('-')[2]}/${item.date.split('-')[1]}` : item.date)
+                      : `T${parseInt(item.date.split('-')[1], 10)}`;
+
+                    return (
+                      <div className="sm-column-chart__item" key={item.date}>
+                        <div className="sm-column-chart__bar-wrap">
+                          <div className="sm-column-chart__tooltip">
+                            <span style={{ fontSize: '0.68rem', fontWeight: 600, color: '#94a3b8', display: 'block', borderBottom: '1px solid rgba(255,255,255,0.1)', width: '100%', paddingBottom: '2px', marginBottom: '2px', textAlign: 'center' }}>
+                              {formattedDate}
+                            </span>
+                            <span style={{ fontSize: '0.8rem', fontWeight: 900, color: '#ffffff', display: 'block', textAlign: 'center' }}>
+                              {formatVnd(item.amount)}
+                            </span>
+                            <span style={{ fontSize: '0.68rem', color: '#cbd5e1', display: 'block', textAlign: 'center' }}>
+                              {item.orders} đơn
+                            </span>
+                          </div>
+                          <div
+                            className="sm-column-chart__bar"
+                            style={{ height: `${barHeight}%` }}
+                            title={`${formattedDate}: ${formatVnd(item.amount)} (${item.orders} đơn)`}
+                          />
                         </div>
-                        <div
-                          className="sm-column-chart__bar"
-                          style={{ height: `${barHeight}%` }}
-                          title={`${formattedDate}: ${formatVnd(day.amount)} (${day.orders} đơn)`}
-                        />
+                        <span className="sm-column-chart__label">{shortDate}</span>
                       </div>
-                      <span className="sm-column-chart__label">{shortDate}</span>
+                    );
+                  })}
+                </div>
+
+                {viewMode === 'monthly' && (
+                  <div style={{ marginTop: 24, borderTop: '1px solid #edf1f5', paddingTop: 20 }}>
+                    <h3 style={{ margin: '0 0 12px 0', fontSize: '1rem', fontWeight: 800 }}>Bảng chi tiết doanh thu theo tháng</h3>
+                    <div className="sm-table-wrap">
+                      <table className="sm-table" style={{ minWidth: '100%' }}>
+                        <thead>
+                          <tr>
+                            <th>Tháng</th>
+                            <th>Doanh thu</th>
+                            <th>Số đơn hàng</th>
+                            <th>Giá trị TB / đơn</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {monthlyRevenue.map((row) => (
+                            <tr key={row.date}>
+                              <td><strong>{`Tháng ${row.date.split('-')[1]}/${row.date.split('-')[0]}`}</strong></td>
+                              <td><strong style={{ color: '#da291c' }}>{formatVnd(row.amount)}</strong></td>
+                              <td>{row.orders} đơn</td>
+                              <td><strong>{formatVnd(row.orders > 0 ? row.amount / row.orders : 0)}</strong></td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
-                  );
-                })}
+                  </div>
+                )}
               </div>
             ) : (
               <div style={{ padding: 24, textAlign: 'center' }}>
-                <span className="sm-muted">Chưa có dữ liệu doanh thu theo ngày</span>
+                <span className="sm-muted">
+                  {viewMode === 'daily' ? 'Chưa có dữ liệu doanh thu theo ngày' : 'Chưa có dữ liệu doanh thu theo tháng'}
+                </span>
               </div>
             )}
           </section>

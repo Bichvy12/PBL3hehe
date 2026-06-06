@@ -83,4 +83,11 @@ export const storeManagerApi = {
   /* ── Customers (/manager/customers) ─────────────────────── */
   getCustomers: () =>
     axiosClient.get('/manager/customers'),
+
+  /* ── Feedbacks (/manager/feedbacks) ─────────────────────── */
+  getFeedbacks: () =>
+    axiosClient.get('/manager/feedbacks'),
+
+  updateFeedbackStatus: (id: number, status: string) =>
+    axiosClient.put(`/manager/feedbacks/${id}/status`, { status }),
 };

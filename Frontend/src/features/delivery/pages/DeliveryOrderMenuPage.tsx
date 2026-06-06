@@ -106,46 +106,8 @@ export function DeliveryOrderMenuPage() {
           Menu <span>/</span> Customize Order
         </div>
 
-        <div className="delivery-page-shell__topbar delivery-page-shell__topbar--stacked">
+        <div className="delivery-page-shell__topbar">
           <DeliveryOrderFlowStepper stage={2} />
-
-          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', width: '100%' }}>
-            <div className="delivery-address-chip" style={{ flex: '1 1 auto' }}>
-              <strong>Delivery Address</strong>
-              <select
-                className="delivery-address-chip__select"
-                value={selectedAddress?.id ?? ''}
-                onChange={(event) => setSelectedAddress(event.target.value)}
-                disabled={userAddresses.length === 0}
-              >
-                {userAddresses.length === 0 ? <option value="">Chưa có địa chỉ</option> : null}
-                {userAddresses.map((address) => (
-                  <option key={address.id} value={address.id}>
-                    {address.label} - {address.houseNumber} {address.street}
-                  </option>
-                ))}
-              </select>
-              <span>{deliveryTimeLabel}</span>
-            </div>
-
-            <div className="delivery-address-chip" style={{ flex: '1 1 auto' }}>
-              <strong>Chi Nhánh</strong>
-              <select
-                className="delivery-address-chip__select"
-                value={selectedBranchId || ''}
-                onChange={(event) => setSelectedBranchId(event.target.value)}
-                disabled={branches.length === 0}
-              >
-                {branches.length === 0 ? <option value="">Đang tải chi nhánh...</option> : null}
-                {branches.map((b) => (
-                  <option key={b.branchID} value={b.branchID}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
-              <span>Vận chuyển từ chi nhánh</span>
-            </div>
-          </div>
         </div>
 
         {!selectedAddress ? (
@@ -219,10 +181,51 @@ export function DeliveryOrderMenuPage() {
             </div>
           </section>
 
-          <DeliveryOrderSummaryPanel
-            primaryActionLabel="Review Order"
-            primaryActionTo="/delivery/checkout"
-          />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16, width: '100%', position: 'sticky', top: 94 }}>
+            {/* Chi Nhánh */}
+            <div className="delivery-address-chip" style={{ width: '100%' }}>
+              <strong>Chi Nhánh</strong>
+              <select
+                className="delivery-address-chip__select"
+                value={selectedBranchId || ''}
+                onChange={(event) => setSelectedBranchId(event.target.value)}
+                disabled={branches.length === 0}
+              >
+                {branches.length === 0 ? <option value="">Đang tải chi nhánh...</option> : null}
+                {branches.map((b) => (
+                  <option key={b.branchID} value={b.branchID}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+              <span>Vận chuyển từ chi nhánh</span>
+            </div>
+
+            {/* Delivery Address */}
+            <div className="delivery-address-chip" style={{ width: '100%' }}>
+              <strong>Delivery Address</strong>
+              <select
+                className="delivery-address-chip__select"
+                value={selectedAddress?.id ?? ''}
+                onChange={(event) => setSelectedAddress(event.target.value)}
+                disabled={userAddresses.length === 0}
+              >
+                {userAddresses.length === 0 ? <option value="">Chưa có địa chỉ</option> : null}
+                {userAddresses.map((address) => (
+                  <option key={address.id} value={address.id}>
+                    {address.label} - {address.houseNumber} {address.street}
+                  </option>
+                ))}
+              </select>
+              <span>{deliveryTimeLabel}</span>
+            </div>
+
+            {/* My Order Summary */}
+            <DeliveryOrderSummaryPanel
+              primaryActionLabel="Review Order"
+              primaryActionTo="/delivery/checkout"
+            />
+          </div>
         </div>
       </div>
     </main>

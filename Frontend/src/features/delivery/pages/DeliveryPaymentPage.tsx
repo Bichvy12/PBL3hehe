@@ -184,8 +184,8 @@ export function DeliveryPaymentPage() {
                     <button
                       type="button"
                       className="delivery-secondary-button"
-                      onClick={() => {
-                        const result = applyCoupon(couponInput);
+                      onClick={async () => {
+                        const result = await applyCoupon(couponInput);
                         setCouponMessage(result.message);
                       }}
                     >

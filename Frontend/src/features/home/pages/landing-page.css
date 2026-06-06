@@ -247,6 +247,9 @@
 
 .landing-page__food-card {
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
 }
 
 .landing-page__food-card img {
@@ -255,9 +258,13 @@
 
 .landing-page__food-info {
   padding: 18px;
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
 }
 
 .landing-page__food-info h3 {
+  margin-top: 0;
   margin-bottom: 8px;
   color: #1c1c1c;
 }
@@ -265,7 +272,6 @@
 .landing-page__food-info p {
   color: #4a4a4a;
   margin-bottom: 14px;
-  min-height: 48px;
 }
 
 .landing-page__food-row {
@@ -273,6 +279,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  margin-top: auto;
 }
 
 .landing-page__food-row span {

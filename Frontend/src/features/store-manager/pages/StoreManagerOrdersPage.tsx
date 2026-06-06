@@ -38,7 +38,6 @@ export function StoreManagerOrdersPage() {
       <StoreManagerPageHeading
         eyebrow="Branch orders"
         title="Quản lý đơn hàng chi nhánh"
-        description="Theo dõi lịch sử đơn hàng của chi nhánh, lọc theo ngày, trạng thái và nhân viên xử lý. Các thao tác hủy/điều chỉnh chỉ áp dụng trong phạm vi cho phép."
       />
 
       <div className="sm-grid sm-grid--two">

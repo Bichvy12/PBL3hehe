@@ -13,7 +13,7 @@ export function DeliveryForgotPasswordPage() {
   const resetPasswordWithEmail = useDeliveryStore((state) => state.resetPasswordWithEmail);
 
   const [step, setStep] = useState<ResetStep>('email');
-  const [email, setEmail] = useState('lan.nguyen@example.com');
+  const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [sentCode, setSentCode] = useState(createResetCode);
   const [newPassword, setNewPassword] = useState('');

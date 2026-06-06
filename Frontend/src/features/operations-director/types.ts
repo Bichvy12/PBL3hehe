@@ -56,6 +56,7 @@ export interface MasterCombo {
   comboPrice: number;
   status: MasterMenuStatus;
   description: string;
+  image?: string;
 }
 
 export interface Ingredient {
@@ -134,7 +135,6 @@ export interface BranchPerformance {
   orders: number;
   growthRate: number;
   cancellationRate: number;
-  avgPreparationTime: number;
   customerRating: number;
 }
 
@@ -190,4 +190,18 @@ export interface MenuSyncState {
 export interface OpsCategory {
   id: string;
   categoryName: string;
+}
+
+export interface OpsPromotion {
+  id: string;
+  title: string;
+  code: string;
+  applicableChannel: string;
+  description: string;
+  discountType: 'percent' | 'fixed';
+  discountValue: number;
+  minSubtotal: number;
+  isActive: boolean;
+  startDate?: string;
+  endDate?: string;
 }

@@ -9,11 +9,6 @@ import { getDeliveryPublicOrderLookup, useDeliveryStore } from '../store/deliver
   - Lookup bằng mã đơn + số điện thoại để khách public vào được tracking page mà không cần My Account.
 */
 
-const sampleLookups = [
-  { code: 'ORD-1001', phone: '0905123001' },
-  { code: 'ORD-1002', phone: '0911222002' },
-];
-
 export function DeliveryTrackOrderLookupPage() {
   const navigate = useNavigate();
   const [orderCode, setOrderCode] = useState('');
@@ -24,7 +19,7 @@ export function DeliveryTrackOrderLookupPage() {
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!orderCode.trim() || !contactNumber.trim()) {
-      setMessage('Mi phải nhập cả mã đơn và số điện thoại.');
+      setMessage('Vui lòng nhập cả mã đơn và số điện thoại.');
       return;
     }
 
@@ -36,7 +31,7 @@ export function DeliveryTrackOrderLookupPage() {
 
     const localOrder = getDeliveryPublicOrderLookup(useDeliveryStore.getState(), orderCode.trim(), contactNumber.trim());
     if (!localOrder) {
-      setMessage('Không tìm thấy đơn phù hợp. Hãy kiểm tra lại mã đơn hoặc số điện thoại.');
+      setMessage('Không tìm thấy đơn hàng phù hợp. Hãy kiểm tra lại mã đơn hoặc số điện thoại.');
       return;
     }
 
@@ -50,19 +45,19 @@ export function DeliveryTrackOrderLookupPage() {
           <p className="delivery-page-shell__eyebrow">Track My Order</p>
           <h1>Track your order without signing in</h1>
           <p>
-            Nhập đúng mã đơn và số điện thoại để xem timeline trạng thái. Demo nhanh: <strong>ORD-1001</strong> với số <strong>0905123001</strong>.
+            Nhập đúng mã đơn và số điện thoại để xem timeline và trạng thái đơn hàng của bạn.
           </p>
 
           <form className="delivery-register-form delivery-register-form--compact" onSubmit={handleSubmit}>
             <div className="delivery-register-grid">
               <label className="delivery-form__field">
                 <span>Order Code</span>
-                <input value={orderCode} onChange={(event) => setOrderCode(event.target.value.toUpperCase())} placeholder="ORD-1001" />
+                <input value={orderCode} onChange={(event) => setOrderCode(event.target.value.toUpperCase())} placeholder="Ví dụ: DLV260604120000" />
               </label>
 
               <label className="delivery-form__field">
                 <span>Phone Number</span>
-                <input value={contactNumber} onChange={(event) => setContactNumber(event.target.value)} placeholder="0905 123 001" />
+                <input value={contactNumber} onChange={(event) => setContactNumber(event.target.value)} placeholder="Ví dụ: 0905123456" />
               </label>
             </div>
 
@@ -73,23 +68,6 @@ export function DeliveryTrackOrderLookupPage() {
               <button type="button" className="delivery-secondary-button" onClick={() => { setOrderCode(''); setContactNumber(''); setMessage(''); }}>Reset</button>
             </div>
           </form>
-
-          <div className="delivery-track-lookup-samples">
-            {sampleLookups.map((sample) => (
-              <button
-                key={sample.code}
-                type="button"
-                className="delivery-coupon-tag"
-                onClick={() => {
-                  setOrderCode(sample.code);
-                  setContactNumber(sample.phone);
-                  setMessage('');
-                }}
-              >
-                {sample.code} / {sample.phone}
-              </button>
-            ))}
-          </div>
         </section>
       </div>
     </main>

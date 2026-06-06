@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { deliveryOffers } from '../data';
+import { deliveryApi } from '../api/deliveryApi';
 import {
   getDeliveryCurrentOrders,
   getDeliveryCurrentUser,
@@ -30,6 +31,12 @@ export function DeliveryAuthenticatedHomePage() {
 
   const [activeSlide, setActiveSlide] = useState(0);
 
+  const [selectedOrderForFeedback, setSelectedOrderForFeedback] = useState<any | null>(null);
+  const [feedbackRating, setFeedbackRating] = useState<number>(5);
+  const [feedbackContent, setFeedbackContent] = useState<string>('');
+  const [isSubmittingFeedback, setIsSubmittingFeedback] = useState<boolean>(false);
+  const [feedbackSuccessMessage, setFeedbackSuccessMessage] = useState<string>('');
+
   const slides = useMemo(() => deliveryOffers.slice(0, 4), []);
   const latestOrders = historyOrders.slice(0, 3);
 
@@ -58,6 +65,33 @@ const handleQuickOrderToMenu = (menuItemId: string) => {
     },
   });
 };
+
+  const handleSubmitFeedback = async () => {
+    if (!selectedOrderForFeedback || !currentUser) return;
+    setIsSubmittingFeedback(true);
+    try {
+      const res = await deliveryApi.submitFeedback({
+        branchID: selectedOrderForFeedback.branchId || 'S001',
+        customerName: currentUser.fullName || `${currentUser.firstName} ${currentUser.lastName}`.trim(),
+        rating: feedbackRating,
+        content: feedbackContent,
+      });
+      if (res.data?.ok) {
+        setFeedbackSuccessMessage('Đánh giá của bạn đã được gửi thành công!');
+        setFeedbackContent('');
+        setFeedbackRating(5);
+        setTimeout(() => {
+          setSelectedOrderForFeedback(null);
+          setFeedbackSuccessMessage('');
+        }, 1500);
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Có lỗi xảy ra khi gửi đánh giá.');
+    } finally {
+      setIsSubmittingFeedback(false);
+    }
+  };
 
   if (!currentUser) {
     return <Navigate to="/delivery" replace />;
@@ -173,9 +207,29 @@ const handleQuickOrderToMenu = (menuItemId: string) => {
                     <p>
                       {order.status} • {order.total.toLocaleString('vi-VN')}đ
                     </p>
-                    <Link to={`/delivery/order/tracking/${order.code}`}>
-                      Track this order
-                    </Link>
+                    <div style={{ display: 'flex', gap: '14px', alignItems: 'center', marginTop: '4px' }}>
+                      <Link to={`/delivery/order/tracking/${order.code}`} style={{ fontSize: '0.9rem' }}>
+                        Track this order
+                      </Link>
+                      {order.status === 'completed' && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedOrderForFeedback(order)}
+                          style={{
+                            border: 'none',
+                            background: 'none',
+                            padding: 0,
+                            font: 'inherit',
+                            cursor: 'pointer',
+                            color: '#d62828',
+                            fontWeight: 700,
+                            fontSize: '0.9rem'
+                          }}
+                        >
+                          Gửi đánh giá
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               ))
@@ -264,6 +318,68 @@ const handleQuickOrderToMenu = (menuItemId: string) => {
           </div>
         </section>
       </div>
+
+      {selectedOrderForFeedback && (
+        <div className="delivery-feedback-modal">
+          <div className="delivery-feedback-modal__dialog">
+            <div className="delivery-feedback-modal__header">
+              <h3>Đánh giá đơn hàng {selectedOrderForFeedback.code}</h3>
+              <button 
+                type="button" 
+                className="delivery-feedback-modal__close"
+                onClick={() => setSelectedOrderForFeedback(null)}
+              >
+                &times;
+              </button>
+            </div>
+            
+            {feedbackSuccessMessage ? (
+              <div style={{ color: '#2e7d32', textAlign: 'center', padding: '20px 0', fontWeight: 'bold' }}>
+                {feedbackSuccessMessage}
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                <div>
+                  <p style={{ margin: '0 0 6px 0', fontSize: '0.9rem', fontWeight: 'bold' }}>Chọn số sao đánh giá:</p>
+                  <div className="delivery-feedback-modal__stars">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <span 
+                        key={star} 
+                        onClick={() => setFeedbackRating(star)}
+                        className={star <= feedbackRating ? 'delivery-feedback-modal__star--active' : ''}
+                      >
+                        ★
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <p style={{ margin: '0 0 6px 0', fontSize: '0.9rem', fontWeight: 'bold' }}>Ý kiến đóng góp:</p>
+                  <textarea
+                    rows={4}
+                    value={feedbackContent}
+                    onChange={(e) => setFeedbackContent(e.target.value)}
+                    placeholder="Hãy chia sẻ trải nghiệm của bạn về món ăn và dịch vụ..."
+                    className="delivery-home-page__input"
+                    style={{ height: 'auto', padding: '10px 14px', resize: 'vertical' }}
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  disabled={isSubmittingFeedback || !feedbackContent.trim()}
+                  onClick={handleSubmitFeedback}
+                  className="delivery-home-page__btn delivery-home-page__btn--primary"
+                  style={{ width: '100%', marginTop: '10px' }}
+                >
+                  {isSubmittingFeedback ? 'Đang gửi...' : 'Gửi đánh giá'}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </main>
   );
 }

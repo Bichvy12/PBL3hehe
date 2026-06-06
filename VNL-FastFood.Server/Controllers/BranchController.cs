@@ -14,20 +14,20 @@ namespace VNL_FastFood.Server.Controllers
         private readonly BranchService _service;
         public BranchController(BranchService service) => _service = service;
 
-        /// <summary>L?y danh s�ch t?t c? chi nh�nh</summary>
+        /// <summary>Lấy danh sách tất cả chi nhánh</summary>
         [HttpGet]
         public async Task<IActionResult> GetAll()
             => Ok(await _service.GetAllAsync());
 
-        /// <summary>Chi ti?t 1 chi nh�nh</summary>
+        /// <summary>Chi tiết 1 chi nhánh</summary>
         [HttpGet("{id}")]
         public async Task<IActionResult> GetById(string id)
         {
             var branch = await _service.GetByIdAsync(id);
-            return branch == null ? NotFound(new { Success = false, Message = "Kh�ng t�m th?y chi nh�nh." }) : Ok(branch);
+            return branch == null ? NotFound(new { Success = false, Message = "Không tìm thấy chi nhánh." }) : Ok(branch);
         }
 
-        /// <summary>T?o chi nh�nh m?i</summary>
+        /// <summary>Tạo chi nhánh mới</summary>
         [HttpPost]
         public async Task<IActionResult> Create([FromBody] CreateBranchRequest req)
         {
@@ -35,7 +35,7 @@ namespace VNL_FastFood.Server.Controllers
             return result.Success ? Ok(result) : BadRequest(result);
         }
 
-        /// <summary>C?p nh?t chi nh�nh</summary>
+        /// <summary>Cập nhật chi nhánh</summary>
         [HttpPut("{id}")]
         public async Task<IActionResult> Update(string id, [FromBody] UpdateBranchRequest req)
         {
@@ -43,7 +43,7 @@ namespace VNL_FastFood.Server.Controllers
             return result.Success ? Ok(result) : BadRequest(result);
         }
 
-        /// <summary>B?t/t?t tr?ng th�i chi nh�nh (active ? paused)</summary>
+        /// <summary>Bật/tắt trạng thái chi nhánh (active / paused)</summary>
         [HttpPatch("{id}/toggle-status")]
         public async Task<IActionResult> ToggleStatus(string id)
         {
@@ -51,7 +51,7 @@ namespace VNL_FastFood.Server.Controllers
             return result.Success ? Ok(result) : NotFound(result);
         }
 
-        /// <summary>G�n qu?n l� cho chi nh�nh</summary>
+        /// <summary>Gán quản lý cho chi nhánh</summary>
         [HttpPatch("{id}/assign-manager")]
         public async Task<IActionResult> AssignManager(string id, [FromBody] AssignManagerRequest req)
         {

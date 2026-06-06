@@ -14,11 +14,11 @@ namespace VNL_FastFood.Server.Services
             _context = context;
         }
 
-        /// <summary>Lấy ca đang mở (status = "open")</summary>
-        public async Task<Shift?> GetActiveShiftAsync()
+        /// <summary>Lấy ca đang mở (status = "open") theo storeId</summary>
+        public async Task<Shift?> GetActiveShiftAsync(string? storeId)
         {
             var shift = await _context.Shifts
-                .Where(s => s.Status == "open")
+                .Where(s => s.Status == "open" && s.StoreID == storeId)
                 .OrderByDescending(s => s.OpenedAt)
                 .FirstOrDefaultAsync();
 
@@ -44,20 +44,24 @@ namespace VNL_FastFood.Server.Services
             return shift;
         }
 
-        /// <summary>Lịch sử ca làm việc</summary>
-        public async Task<List<Shift>> GetShiftHistoryAsync()
+        /// <summary>Lịch sử ca làm việc theo storeId</summary>
+        public async Task<List<Shift>> GetShiftHistoryAsync(string? storeId)
         {
             return await _context.Shifts
+                .Where(s => s.StoreID == storeId)
                 .OrderByDescending(s => s.OpenedAt)
                 .Take(50)
                 .ToListAsync();
         }
 
         /// <summary>Lấy thống kê chi tiết của ca làm việc</summary>
-        public async Task<ShiftStatsDto?> GetShiftStatsAsync(int shiftId)
+        public async Task<ShiftStatsDto?> GetShiftStatsAsync(int shiftId, string? storeId)
         {
             var shift = await _context.Shifts.FindAsync(shiftId);
             if (shift == null) return null;
+
+            if (!string.IsNullOrEmpty(storeId) && shift.StoreID != storeId)
+                return null;
 
             var orders = await _context.Orders
                 .Where(o => o.ShiftID == shiftId)
@@ -88,7 +92,7 @@ namespace VNL_FastFood.Server.Services
         {
             // Kiểm tra và tự động đóng các ca của ngày hôm trước nếu chưa đóng
             var activeShift = await _context.Shifts
-                .Where(s => s.Status == "open")
+                .Where(s => s.Status == "open" && s.StoreID == req.StoreID)
                 .OrderByDescending(s => s.OpenedAt)
                 .FirstOrDefaultAsync();
 
@@ -129,11 +133,14 @@ namespace VNL_FastFood.Server.Services
         }
 
         /// <summary>Đóng ca</summary>
-        public async Task<ServiceResult> CloseShiftAsync(int id, CloseShiftRequest req)
+        public async Task<ServiceResult> CloseShiftAsync(int id, CloseShiftRequest req, string? storeId)
         {
             var shift = await _context.Shifts.FindAsync(id);
             if (shift == null)
                 return new ServiceResult { Success = false, Message = "Không tìm thấy ca làm việc." };
+
+            if (!string.IsNullOrEmpty(storeId) && shift.StoreID != storeId)
+                return new ServiceResult { Success = false, Message = "Bạn không có quyền đóng ca làm việc của chi nhánh khác." };
 
             if (shift.Status == "closed")
                 return new ServiceResult { Success = false, Message = "Ca này đã được đóng trước đó." };

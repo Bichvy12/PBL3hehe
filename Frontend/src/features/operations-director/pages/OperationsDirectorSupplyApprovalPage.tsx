@@ -72,7 +72,6 @@ export function OperationsDirectorSupplyApprovalPage() {
       <OperationsDirectorPageHeading
         eyebrow="Supply approval"
         title="Phê duyệt & điều phối cung ứng"
-        description="Xử lý yêu cầu nhập hàng từ chi nhánh và lập lịch điều phối nguyên liệu giữa các điểm bán."
       />
 
       <div className="sm-grid sm-grid--stats" style={{ marginBottom: 18 }}>
@@ -83,7 +82,7 @@ export function OperationsDirectorSupplyApprovalPage() {
         <OperationsDirectorStatCard label="Tổng yêu cầu" value={importRequests.length} hint="Toàn chuỗi" icon="ti-layout-list-thumb" />
       </div>
 
-      <OperationsDirectorSection title="Yêu cầu nhập hàng từ chi nhánh" description="Duyệt hoặc từ chối yêu cầu dựa trên priority và lý do của cửa hàng.">
+      <OperationsDirectorSection title="Yêu cầu nhập hàng từ chi nhánh">
         <div className="sm-table-wrap">
           <table className="sm-table">
             <thead><tr><th>Chi nhánh</th><th>Nguyên liệu</th><th>Lý do</th><th>Priority</th><th>Status</th><th>Ngày yêu cầu</th><th>Actions</th></tr></thead>
@@ -110,7 +109,7 @@ export function OperationsDirectorSupplyApprovalPage() {
       </OperationsDirectorSection>
 
       <div className="sm-grid sm-grid--two">
-        <OperationsDirectorSection title="Tạo lịch điều phối nguyên liệu" description="Chọn chi nhánh nguồn, chi nhánh nhận, nguyên liệu và ngày điều phối.">
+        <OperationsDirectorSection title="Tạo lịch điều phối nguyên liệu">
           <form className="sm-form-grid" onSubmit={handleCreateTransfer}>
             <label className="sm-form-field"><span>Chi nhánh nguồn</span><select className="sm-select" value={transferForm.fromBranchId} onChange={(event) => setTransferForm({ ...transferForm, fromBranchId: event.target.value })}><option value="">Chọn nguồn</option>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>
             <label className="sm-form-field"><span>Chi nhánh nhận</span><select className="sm-select" value={transferForm.toBranchId} onChange={(event) => setTransferForm({ ...transferForm, toBranchId: event.target.value })}><option value="">Chọn nơi nhận</option>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>
@@ -121,7 +120,7 @@ export function OperationsDirectorSupplyApprovalPage() {
           </form>
         </OperationsDirectorSection>
 
-        <OperationsDirectorSection title="Lịch điều phối" description="Danh sách lịch chuyển nguyên liệu giữa các chi nhánh.">
+        <OperationsDirectorSection title="Lịch điều phối">
           <div className="sm-list">
             {transferRequests.map((request) => (
               <article className="sm-list-item" key={request.id}>

@@ -31,7 +31,6 @@ export function StoreManagerCustomersPage() {
       <StoreManagerPageHeading
         eyebrow="Customer care"
         title="Chăm sóc khách hàng"
-        description="Quản lý danh sách khách hàng phát sinh tại chi nhánh, trạng thái tài khoản online, điểm tích lũy và phản hồi cần xử lý."
       />
 
       <div className="sm-grid sm-grid--two">

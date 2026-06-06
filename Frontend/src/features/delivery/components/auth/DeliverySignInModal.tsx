@@ -12,8 +12,8 @@ export function DeliverySignInModal() {
   const clearSignInError = useDeliveryStore((state) => state.clearSignInError);
   const consumeSignInRedirectPath = useDeliveryStore((state) => state.consumeSignInRedirectPath);
 
-  const [email, setEmail] = useState('lan.nguyen@example.com');
-  const [password, setPassword] = useState('VnlFastfood1');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(true);
   const [helperMessage, setHelperMessage] = useState('');
 

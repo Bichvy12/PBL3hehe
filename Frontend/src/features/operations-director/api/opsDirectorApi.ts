@@ -75,7 +75,6 @@ export interface BranchPerformance {
   orders: number;
   growthRate: number;
   cancellationRate: number;
-  avgPreparationTime: number;
   customerRating?: number;
 }
 
@@ -109,6 +108,8 @@ export interface RevenueStatsResponse {
   orders: number;
   averageOrderValue: number;
   growthRate: number;
+  bestSellers?: any[];
+  kpis?: any[];
 }
 
 // Master Menu types
@@ -314,8 +315,8 @@ export const opsDirectorApi = {
   getRevenueStats: (period: string = 'today') =>
     axiosClient.get<RevenueStatsResponse>('/Dashboard/revenue', { params: { period } }),
 
-  getBranchPerformance: () =>
-    axiosClient.get<BranchPerformance[]>('/Dashboard/branch-performance'),
+  getBranchPerformance: (period: string = 'today') =>
+    axiosClient.get<BranchPerformance[]>('/Dashboard/branch-performance', { params: { period } }),
 
   // ==================== Master Menu APIs ====================
   getMasterMenu: (status?: string, isCombo?: boolean) =>
@@ -495,6 +496,8 @@ export interface RoleRequest {
 
 export interface CreatePromotionRequest {
   title?: string;
+  code?: string;
+  applicableChannel?: string;
   description?: string;
   discountType?: string;
   discountValue: number;
@@ -572,6 +575,7 @@ export interface ChainComboDto {
   description: string;
   comboPrice: number;
   status: string;
+  imagePath: string;
   masterMenuItemIDs: number[];
   updatedAt: string;
 }
@@ -581,6 +585,7 @@ export interface CreateChainComboRequest {
   description: string;
   comboPrice: number;
   status: string;
+  imagePath?: string;
   masterMenuItemIDs: number[];
 }
 
@@ -589,6 +594,7 @@ export interface UpdateChainComboRequest {
   description?: string | null;
   comboPrice?: number | null;
   status?: string | null;
+  imagePath?: string | null;
   masterMenuItemIDs?: number[] | null;
 }
 

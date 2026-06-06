@@ -17,18 +17,23 @@ namespace VNL_FastFood.Server.Controllers
         [HttpGet("active")]
         public async Task<IActionResult> GetActive()
         {
-            var shift = await _service.GetActiveShiftAsync();
+            var storeId = User.FindFirst("branchId")?.Value;
+            var shift = await _service.GetActiveShiftAsync(storeId);
             return Ok(shift);
         }
 
         [HttpGet("history")]
         public async Task<IActionResult> GetHistory()
-            => Ok(await _service.GetShiftHistoryAsync());
+        {
+            var storeId = User.FindFirst("branchId")?.Value;
+            return Ok(await _service.GetShiftHistoryAsync(storeId));
+        }
 
         [HttpGet("{id}/stats")]
         public async Task<IActionResult> GetStats(int id)
         {
-            var stats = await _service.GetShiftStatsAsync(id);
+            var storeId = User.FindFirst("branchId")?.Value;
+            var stats = await _service.GetShiftStatsAsync(id, storeId);
             if (stats == null) return NotFound(new { success = false, message = "Không tìm thấy thống kê ca làm việc." });
             return Ok(stats);
         }
@@ -43,7 +48,8 @@ namespace VNL_FastFood.Server.Controllers
         [HttpPost("{id}/close")]
         public async Task<IActionResult> Close(int id, [FromBody] CloseShiftRequest req)
         {
-            var result = await _service.CloseShiftAsync(id, req);
+            var storeId = User.FindFirst("branchId")?.Value;
+            var result = await _service.CloseShiftAsync(id, req, storeId);
             return result.Success ? Ok(result) : BadRequest(result);
         }
     }

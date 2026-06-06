@@ -11,7 +11,7 @@ const navItems = [
   { to: '/staff/operations/supply-master', label: 'Cung ứng & nguyên liệu', icon: 'ti-package' },
   { to: '/staff/operations/supply-approval', label: 'Phê duyệt cung ứng', icon: 'ti-check-box' },
   { to: '/staff/operations/reports', label: 'Báo cáo chiến lược', icon: 'ti-bar-chart' },
-  { to: '/staff/operations/access-policy', label: 'Phân quyền & chính sách', icon: 'ti-lock' },
+  { to: '/staff/operations/promotions', label: 'Chương trình khuyến mãi', icon: 'ti-gift' },
   { to: '/staff/operations/profile', label: 'Thông tin cá nhân', icon: 'ti-user' },
 ] as const;
 

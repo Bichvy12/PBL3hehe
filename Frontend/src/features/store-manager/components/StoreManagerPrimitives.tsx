@@ -6,17 +6,17 @@ export function StoreManagerPageHeading({
   description,
   action,
 }: {
-  eyebrow: string;
+  eyebrow?: string;
   title: string;
-  description: string;
+  description?: string;
   action?: ReactNode;
 }) {
   return (
     <div className="sm-page-heading">
       <div>
-        <p className="sm-eyebrow">{eyebrow}</p>
+        {eyebrow && <p className="sm-eyebrow">{eyebrow}</p>}
         <h1 className="sm-title">{title}</h1>
-        <p className="sm-description">{description}</p>
+        {description && <p className="sm-description">{description}</p>}
       </div>
       {action}
     </div>

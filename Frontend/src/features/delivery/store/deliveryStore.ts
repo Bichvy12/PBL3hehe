@@ -86,6 +86,13 @@ export interface DeliveryStoreState {
   selectedPaymentMethod: DeliveryPaymentMethod;
   deliveryTimeLabel: string;
   appliedCouponCode: string | null;
+  appliedCoupon: {
+    id: string;
+    code: string;
+    discountType: 'percent' | 'fixed';
+    discountValue: number;
+    minSubtotal: number;
+  } | null;
   deliveryInstructions: string;
   signInModalOpen: boolean;
   signInError: string;
@@ -123,7 +130,7 @@ export interface DeliveryStoreState {
   decreaseCartItem: (menuItemId: string) => void;
   removeCartItem: (menuItemId: string) => void;
   clearCart: () => void;
-  applyCoupon: (code: string) => { ok: boolean; message: string };
+  applyCoupon: (code: string) => Promise<{ ok: boolean; message: string }>;
   removeCoupon: () => void;
   setDeliveryInstructions: (value: string) => void;
   toggleFavorite: (menuItemId: string) => void;
@@ -149,19 +156,21 @@ function formatEtaFromAddress(address?: DeliveryAddress | null) {
   return `ASAP • ${address.estimatedDeliveryTime}`;
 }
 
-function calculateCartSummary(cartItems: DeliveryCartItem[], appliedCouponCode: string | null): DeliveryCartSummary {
+function calculateCartSummary(cartItems: DeliveryCartItem[], appliedCoupon: any): DeliveryCartSummary {
   const subtotal = cartItems.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
-  const deliveryCharge = subtotal <= 0 ? 0 : subtotal >= 99000 ? 15000 : 25000;
+  const deliveryCharge = subtotal <= 0 ? 0 : 30000;
   const tax = 0;
 
   let discount = 0;
-  if (appliedCouponCode) {
-    const coupon = deliveryCoupons.find((item) => item.code === appliedCouponCode && item.active);
-    if (coupon && subtotal >= coupon.minimumOrderValue) {
-      if (coupon.discountType === 'fixed') {
-        discount = Math.min(coupon.discountValue, subtotal + deliveryCharge + tax);
+  if (appliedCoupon && subtotal >= appliedCoupon.minSubtotal) {
+    const isFreeship = appliedCoupon.code.toUpperCase().includes('FREESHIP');
+    if (isFreeship) {
+      discount = Math.min(Math.max(appliedCoupon.discountValue || 0, 30000), deliveryCharge);
+    } else {
+      if (appliedCoupon.discountType === 'fixed') {
+        discount = Math.min(appliedCoupon.discountValue, subtotal + deliveryCharge + tax);
       } else {
-        discount = Math.round((subtotal * coupon.discountValue) / 100);
+        discount = Math.round((subtotal * appliedCoupon.discountValue) / 100);
       }
     }
   }
@@ -196,7 +205,7 @@ function hydrateDefaultAddress(customerId: string | null) {
   return account.defaultAddressId;
 }
 
-function createOrderFromCart(state: Pick<DeliveryStoreState, 'cartItems' | 'selectedAddressId' | 'appliedCouponCode' | 'currentCustomerId' | 'selectedPaymentMethod' | 'orders' | 'addresses' | 'deliveryInstructions'>) {
+function createOrderFromCart(state: Pick<DeliveryStoreState, 'cartItems' | 'selectedAddressId' | 'appliedCouponCode' | 'appliedCoupon' | 'currentCustomerId' | 'selectedPaymentMethod' | 'orders' | 'addresses' | 'deliveryInstructions'>) {
   if (!state.currentCustomerId || !state.selectedAddressId || state.cartItems.length === 0) {
     console.warn("createOrderFromCart failed due to missing state:", {
       currentCustomerId: state.currentCustomerId,
@@ -206,7 +215,7 @@ function createOrderFromCart(state: Pick<DeliveryStoreState, 'cartItems' | 'sele
     return null;
   }
   const selectedAddress = state.addresses.find((address) => address.id === state.selectedAddressId) ?? null;
-  const summary = calculateCartSummary(state.cartItems, state.appliedCouponCode);
+  const summary = calculateCartSummary(state.cartItems, state.appliedCoupon);
   const nextNumber = 1000 + state.orders.length + 1;
   const placedAt = new Date().toISOString();
   const orderId = `do-live-${Date.now()}`;
@@ -258,6 +267,7 @@ export const useDeliveryStore = create<DeliveryStoreState>()(
       selectedPaymentMethod: 'cash',
       deliveryTimeLabel: 'ASAP',
       appliedCouponCode: null,
+      appliedCoupon: null,
       deliveryInstructions: '',
       signInModalOpen: false,
       signInError: '',
@@ -356,6 +366,7 @@ export const useDeliveryStore = create<DeliveryStoreState>()(
               estimatedDeliveryTime: '25 - 35 phút',
               items,
               deliveryAddress: o.deliveryAddress || undefined,
+              branchId: o.storeID || o.storeId || 'S001',
               timeline
             };
           });
@@ -456,16 +467,43 @@ export const useDeliveryStore = create<DeliveryStoreState>()(
         const customerId = get().currentCustomerId;
         if (!customerId) return { ok: false, message: 'Cần đăng nhập trước.' };
         set((state) => ({
-          accounts: state.accounts.map((account) => account.id === customerId ? {
-            ...account, firstName: payload.firstName.trim(), lastName: payload.lastName.trim(),
-            fullName: `${payload.firstName.trim()} ${payload.lastName.trim()}`.trim(), contactNumber: payload.contactNumber.trim(),
-            marketingPreferences: { email: payload.marketingEmail, sms: payload.marketingSms, loyalty: payload.loyalty }
-          } : account)
+          accounts: state.accounts.map((account) =>
+            account.id === customerId
+              ? {
+                  ...account,
+                  firstName: payload.firstName.trim(),
+                  lastName: payload.lastName.trim(),
+                  fullName: `${payload.firstName.trim()} ${payload.lastName.trim()}`.trim(),
+                  contactNumber: payload.contactNumber.trim(),
+                  marketingPreferences: {
+                    email: payload.marketingEmail,
+                    sms: payload.marketingSms,
+                    loyalty: payload.loyalty,
+                  },
+                }
+              : account
+          ),
         }));
-        return { ok: true, message: 'Đã cập nhật thông tin tài khoản.' };
+        return { ok: true, message: 'Cập nhật thông tin cá nhân thành công.' };
       },
 
-      signOut: () => set({ currentCustomerId: null, selectedAddressId: null, cartItems: [], appliedCouponCode: null, selectedPaymentMethod: 'card', deliveryTimeLabel: 'ASAP', deliveryInstructions: '', signInModalOpen: false, signInError: '', signInRedirectPath: null, reviewReady: false, addresses: [], orders: [] }),
+      signOut: () =>
+        set({
+          currentCustomerId: null,
+          selectedAddressId: null,
+          cartItems: [],
+          appliedCouponCode: null,
+          appliedCoupon: null,
+          selectedPaymentMethod: 'card',
+          deliveryTimeLabel: 'ASAP',
+          deliveryInstructions: '',
+          signInModalOpen: false,
+          signInError: '',
+          signInRedirectPath: null,
+          reviewReady: false,
+          addresses: [],
+          orders: [],
+        }),
       openSignInModal: (redirectPath = null) => set({ signInModalOpen: true, signInError: '', signInRedirectPath: redirectPath }),
       closeSignInModal: () => set({ signInModalOpen: false, signInError: '', signInRedirectPath: null }),
       clearSignInError: () => set({ signInError: '' }),
@@ -477,7 +515,7 @@ export const useDeliveryStore = create<DeliveryStoreState>()(
       setSelectedPaymentMethod: (selectedPaymentMethod) => set({ selectedPaymentMethod }),
       setDeliveryTimeLabel: (deliveryTimeLabel) => set({ deliveryTimeLabel }),
       setSelectedBranchId: (selectedBranchId) => set({ selectedBranchId }),
-
+ 
       addToCart: (menuItemId) => {
         const menuItem = findMenuItem(menuItemId, get().menuItems);
         if (!menuItem || !menuItem.available) return;
@@ -489,21 +527,44 @@ export const useDeliveryStore = create<DeliveryStoreState>()(
           return { reviewReady: false, cartItems: [...state.cartItems, { id: `cart-${menuItemId}`, menuItemId, name: menuItem.name, image: menuItem.image, quantity: 1, unitPrice: menuItem.basePrice }] };
         });
       },
-
+ 
       increaseCartItem: (menuItemId) => set((state) => ({ reviewReady: false, cartItems: state.cartItems.map((item) => item.menuItemId === menuItemId ? { ...item, quantity: item.quantity + 1 } : item) })),
       decreaseCartItem: (menuItemId) => set((state) => ({ reviewReady: false, cartItems: state.cartItems.map((item) => item.menuItemId === menuItemId ? { ...item, quantity: item.quantity - 1 } : item).filter((item) => item.quantity > 0) })),
       removeCartItem: (menuItemId) => set((state) => ({ reviewReady: false, cartItems: state.cartItems.filter((item) => item.menuItemId !== menuItemId) })),
-      clearCart: () => set({ cartItems: [], appliedCouponCode: null, deliveryInstructions: '', reviewReady: false }),
-
-      applyCoupon: (code) => {
+      clearCart: () => set({ cartItems: [], appliedCouponCode: null, appliedCoupon: null, deliveryInstructions: '', reviewReady: false }),
+ 
+      applyCoupon: async (code) => {
         const normalized = code.trim().toUpperCase();
-        const coupon = deliveryCoupons.find((item) => item.code === normalized && item.active);
-        if (!coupon) { set({ appliedCouponCode: null }); return { ok: false, message: 'Mã coupon không hợp lệ.' }; }
-        const summary = calculateCartSummary(get().cartItems, null);
-        if (summary.subtotal < coupon.minimumOrderValue) return { ok: false, message: `Đơn hàng phải từ ${coupon.minimumOrderValue.toLocaleString('vi-VN')}đ để dùng mã.` };
-        set({ appliedCouponCode: coupon.code }); return { ok: true, message: `Đã áp dụng mã ${coupon.code}.` };
+        if (!normalized) {
+          set({ appliedCouponCode: null, appliedCoupon: null });
+          return { ok: false, message: 'Mã khuyến mãi không được để trống.' };
+        }
+        try {
+          const subtotal = get().cartItems.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
+          const res = await deliveryApi.validateCoupon(normalized, subtotal);
+          if (res.data && res.data.success) {
+            const promo = res.data;
+            set({
+              appliedCouponCode: promo.code,
+              appliedCoupon: {
+                id: String(promo.promotionID),
+                code: promo.code,
+                discountType: promo.discountType,
+                discountValue: promo.discountValue,
+                minSubtotal: promo.minSubtotal ?? 0
+              }
+            });
+            return { ok: true, message: promo.message };
+          }
+          set({ appliedCouponCode: null, appliedCoupon: null });
+          return { ok: false, message: res.data?.message || 'Không áp dụng được mã.' };
+        } catch (error: any) {
+          console.error(error);
+          set({ appliedCouponCode: null, appliedCoupon: null });
+          return { ok: false, message: error.response?.data?.message || 'Mã khuyến mãi không hợp lệ hoặc đã hết hạn.' };
+        }
       },
-      removeCoupon: () => set({ appliedCouponCode: null }),
+      removeCoupon: () => set({ appliedCouponCode: null, appliedCoupon: null }),
       setDeliveryInstructions: (deliveryInstructions) => set({ deliveryInstructions, reviewReady: false }),
 
       toggleFavorite: (menuItemId) => {
@@ -647,7 +708,7 @@ export const useDeliveryStore = create<DeliveryStoreState>()(
           const addressStr = currentAddress 
             ? `${currentAddress.houseNumber} ${currentAddress.street}, ${currentAddress.ward}, ${currentAddress.city}`
             : '';
-          const summary = calculateCartSummary(get().cartItems, get().appliedCouponCode);
+          const summary = calculateCartSummary(get().cartItems, get().appliedCoupon);
           
           const payload = {
             customerPhone: currentUser?.contactNumber || '',
@@ -657,6 +718,7 @@ export const useDeliveryStore = create<DeliveryStoreState>()(
             paymentMethod: get().selectedPaymentMethod,
             storeID: get().selectedBranchId,
             deliveryAddress: addressStr,
+            promotionCode: get().appliedCouponCode || undefined,
             items: get().cartItems.map((item) => ({
               dishID: parseInt(item.menuItemId.replace('dm-', '')) || 0,
               quantity: item.quantity
@@ -697,6 +759,7 @@ export const useDeliveryStore = create<DeliveryStoreState>()(
               })),
               deliveryInstructions: get().deliveryInstructions || undefined,
               deliveryAddress: dbOrder.deliveryAddress || addressStr || undefined,
+              branchId: dbOrder.storeID || dbOrder.storeId || get().selectedBranchId || 'S001',
               timeline
             };
             
@@ -705,6 +768,7 @@ export const useDeliveryStore = create<DeliveryStoreState>()(
                 orders: [realOrder, ...state.orders], 
                 cartItems: [], 
                 appliedCouponCode: null, 
+                appliedCoupon: null, 
                 deliveryInstructions: '', 
                 reviewReady: false 
               }));
@@ -823,6 +887,7 @@ export const useDeliveryStore = create<DeliveryStoreState>()(
         selectedPaymentMethod: state.selectedPaymentMethod,
         deliveryTimeLabel: state.deliveryTimeLabel,
         appliedCouponCode: state.appliedCouponCode,
+        appliedCoupon: state.appliedCoupon,
         deliveryInstructions: state.deliveryInstructions,
         selectedCategory: state.selectedCategory,
         reviewReady: state.reviewReady,
@@ -852,7 +917,7 @@ export function getDeliveryUserAddresses(state: DeliveryStoreState) { if (!state
 export function getDeliverySelectedAddress(state: DeliveryStoreState) { if (!state.selectedAddressId) return null; return state.addresses.find((address) => address.id === state.selectedAddressId) ?? null; }
 export function getDeliveryFavoriteIds(state: DeliveryStoreState) { if (!state.currentCustomerId) return emptyFavoriteIdSet; if (cachedFavoriteIdsInput?.currentCustomerId === state.currentCustomerId && cachedFavoriteIdsInput.favorites === state.favorites) { return cachedFavoriteIdsResult; } cachedFavoriteIdsInput = { currentCustomerId: state.currentCustomerId, favorites: state.favorites }; cachedFavoriteIdsResult = new Set(state.favorites.filter((favorite) => favorite.customerId === state.currentCustomerId).map((favorite) => favorite.menuItemId)); return cachedFavoriteIdsResult; }
 export function getDeliveryFavoriteMenuItems(state: DeliveryStoreState) { if (cachedFavoriteMenuItemsInput?.currentCustomerId === state.currentCustomerId && cachedFavoriteMenuItemsInput.favorites === state.favorites && cachedFavoriteMenuItemsInput.menuItems === state.menuItems) { return cachedFavoriteMenuItemsResult; } const favoriteIds = getDeliveryFavoriteIds(state); cachedFavoriteMenuItemsInput = { currentCustomerId: state.currentCustomerId, favorites: state.favorites, menuItems: state.menuItems }; cachedFavoriteMenuItemsResult = state.menuItems.filter((item) => favoriteIds.has(item.id)); return cachedFavoriteMenuItemsResult; }
-export function getDeliveryCartSummary(state: DeliveryStoreState) { if (cachedCartSummaryInput?.cartItems === state.cartItems && cachedCartSummaryInput.appliedCouponCode === state.appliedCouponCode && cachedCartSummaryResult) { return cachedCartSummaryResult; } cachedCartSummaryInput = { cartItems: state.cartItems, appliedCouponCode: state.appliedCouponCode }; cachedCartSummaryResult = calculateCartSummary(state.cartItems, state.appliedCouponCode); return cachedCartSummaryResult; }
+export function getDeliveryCartSummary(state: DeliveryStoreState) { if (cachedCartSummaryInput?.cartItems === state.cartItems && cachedCartSummaryInput.appliedCoupon === state.appliedCoupon && cachedCartSummaryResult) { return cachedCartSummaryResult; } cachedCartSummaryInput = { cartItems: state.cartItems, appliedCoupon: state.appliedCoupon }; cachedCartSummaryResult = calculateCartSummary(state.cartItems, state.appliedCoupon); return cachedCartSummaryResult; }
 export function getDeliveryCurrentOrders(state: DeliveryStoreState) { if (!state.currentCustomerId) return cachedCurrentOrdersResult.length === 0 ? cachedCurrentOrdersResult : emptyArray; if (cachedCurrentOrdersInput?.currentCustomerId === state.currentCustomerId && cachedCurrentOrdersInput.orders === state.orders) { return cachedCurrentOrdersResult; } cachedCurrentOrdersInput = { currentCustomerId: state.currentCustomerId, orders: state.orders }; cachedCurrentOrdersResult = state.orders.filter((order) => order.customerId === state.currentCustomerId); return cachedCurrentOrdersResult; }
 export function getDeliveryLatestOrder(state: DeliveryStoreState) { const orders = getDeliveryCurrentOrders(state); return orders[0] ?? null; }
 export function getDeliveryUserCards(state: DeliveryStoreState) { if (!state.currentCustomerId) return cachedUserCardsResult.length === 0 ? cachedUserCardsResult : emptyArray; if (cachedUserCardsInput?.currentCustomerId === state.currentCustomerId && cachedUserCardsInput.savedCards === state.savedCards) { return cachedUserCardsResult; } cachedUserCardsInput = { currentCustomerId: state.currentCustomerId, savedCards: state.savedCards }; cachedUserCardsResult = state.savedCards.filter((card) => card.customerId === state.currentCustomerId); return cachedUserCardsResult; }

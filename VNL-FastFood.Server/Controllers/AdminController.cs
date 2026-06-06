@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using VNL_FastFood.Server.Authorization;
 using Microsoft.EntityFrameworkCore;
@@ -45,13 +45,13 @@ namespace VNL_FastFood.Server.Controllers
         public async Task<IActionResult> UpdateOrderStatus(int orderId, [FromBody] UpdateStatusRequest req)
         {
             var order = await _context.Orders.FindAsync(orderId);
-            if (order == null) return NotFound(new { ok = false, message = "Không tìm th?y don hàng!" });
+            if (order == null) return NotFound(new { ok = false, message = "Không tìm thấy đơn hàng!" });
 
             // Các tr?ng thái: placed -> preparing -> delivering -> completed -> cancelled
             order.Status = req.Status;
             await _context.SaveChangesAsync();
 
-            return Ok(new { ok = true, message = "C?p nh?t tr?ng thái thành công!", status = order.Status });
+            return Ok(new { ok = true, message = "Cập nhật trạng thái thành công!", status = order.Status });
         }
 
         // ========================================================

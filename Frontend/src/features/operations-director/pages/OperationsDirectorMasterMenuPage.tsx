@@ -48,6 +48,8 @@ export function OperationsDirectorMasterMenuPage() {
   const syncMenuToBranches = useOperationsDirectorStore((state) => state.syncMenuToBranches);
   const addCombo = useOperationsDirectorStore((state) => state.addCombo);
   const updateCombo = useOperationsDirectorStore((state) => state.updateCombo);
+  const deleteCombo = useOperationsDirectorStore((state) => state.deleteCombo);
+  const branches = useOperationsDirectorStore((state) => state.branches);
 
   const categories = useOperationsDirectorStore((state) => state.categories);
   const addCategory = useOperationsDirectorStore((state) => state.addCategory);
@@ -60,7 +62,49 @@ export function OperationsDirectorMasterMenuPage() {
   const [form, setForm] = useState<MenuFormState>(emptyMenuForm);
   const [comboName, setComboName] = useState('');
   const [comboPrice, setComboPrice] = useState('');
+  const [comboImage, setComboImage] = useState('');
+  const [uploadingCombo, setUploadingCombo] = useState(false);
+  const [selectedItems, setSelectedItems] = useState<{ [id: string]: number }>({});
+  const singleItems = useMemo(() => masterMenuItems.filter((item) => !item.isCombo && item.status === 'active'), [masterMenuItems]);
+  const activeBranchCount = useMemo(() => branches.filter((b) => b.status === 'active').length, [branches]);
+  const totalOriginalPrice = useMemo(() => {
+    let total = 0;
+    Object.entries(selectedItems).forEach(([id, qty]) => {
+      const item = singleItems.find((m) => m.id === id);
+      if (item) {
+        total += item.basePrice * qty;
+      }
+    });
+    return total;
+  }, [selectedItems, singleItems]);
   const [uploading, setUploading] = useState(false);
+
+  const handleComboImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+      setUploadingCombo(true);
+      const res = await axiosClient.post<{ ok: boolean; url: string }>('/upload', formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      });
+      if (res.data && res.data.ok) {
+        setComboImage(res.data.url);
+      } else {
+        window.alert('Upload ảnh thất bại.');
+      }
+    } catch (err: any) {
+      console.error(err);
+      window.alert(err.response?.data?.message || 'Có lỗi xảy ra khi upload ảnh.');
+    } finally {
+      setUploadingCombo(false);
+    }
+  };
 
   const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -135,7 +179,7 @@ export function OperationsDirectorMasterMenuPage() {
     const price = Number(form.basePrice);
     const taxRate = Number(form.taxRate);
     const serviceFeeRate = Number(form.serviceFeeRate);
-    const availableBranches = Number(form.availableBranches);
+    const availableBranches = form.id ? Number(form.availableBranches) : (form.status === 'active' ? activeBranchCount : 0);
 
     if (!form.name.trim() || !form.sku.trim()) {
       window.alert('Vui lòng nhập SKU và tên món.');
@@ -196,16 +240,37 @@ export function OperationsDirectorMasterMenuPage() {
       window.alert('Giá combo phải lớn hơn 0.');
       return;
     }
+    
+    const flatItemIds: string[] = [];
+    Object.entries(selectedItems).forEach(([id, qty]) => {
+      for (let i = 0; i < qty; i++) {
+        flatItemIds.push(id);
+      }
+    });
+
+    if (flatItemIds.length === 0) {
+      window.alert('Vui lòng chọn ít nhất một món lẻ làm thành phần cho combo.');
+      return;
+    }
     const ok = await addCombo({
       name: comboName.trim(),
       comboPrice: price,
-      itemIds: masterMenuItems.slice(0, 3).map((item) => item.id),
+      itemIds: flatItemIds,
       status: 'draft',
-      description: 'Combo mới được tạo ở cấp chuỗi, cần hoàn thiện thành phần trước khi kích hoạt.',
+      image: comboImage || '/images/Products/combo-placeholder.png',
+      description: 'Combo mới được tạo từ cấp chuỗi, cần hoàn thiện thành phần trước khi kích hoạt.',
     });
     if (ok) {
       setComboName('');
       setComboPrice('');
+      setComboImage('');
+      setSelectedItems({});
+    }
+  };
+
+  const handleDeleteCombo = async (comboId: string, name: string) => {
+    if (window.confirm(`Bạn có chắc chắn muốn xóa combo "${name}"? Thao tác này cũng sẽ xóa món combo tương ứng khỏi thực đơn.`)) {
+      await deleteCombo(comboId);
     }
   };
 
@@ -214,7 +279,6 @@ export function OperationsDirectorMasterMenuPage() {
       <OperationsDirectorPageHeading
         eyebrow="Master menu"
         title="Quản lý menu toàn chuỗi"
-        description="Tạo món, quản lý giá bán, combo và đồng bộ master menu xuống các chi nhánh."
         action={<button className="sm-btn sm-btn--primary" type="button" onClick={handleOpenCreateForm}><i className="ti-plus" />Tạo món mới</button>}
       />
 
@@ -249,7 +313,12 @@ export function OperationsDirectorMasterMenuPage() {
               )}
             </label>
             <label className="sm-form-field"><span>Giá bán</span><input className="sm-input" type="number" min="1" value={form.basePrice} onChange={(event) => setForm({ ...form, basePrice: event.target.value })} /></label>
-            <label className="sm-form-field"><span>Số chi nhánh áp dụng</span><input className="sm-input" type="number" min="0" value={form.availableBranches} onChange={(event) => setForm({ ...form, availableBranches: event.target.value })} /></label>
+            <div className="sm-form-field">
+              <span>Số chi nhánh áp dụng</span>
+              <div style={{ padding: '8px 12px', border: '1px solid #e2e8f0', borderRadius: 6, backgroundColor: '#f8fafc', height: 38, display: 'flex', alignItems: 'center', fontWeight: 600, color: '#475569', fontSize: '0.88rem' }}>
+                {form.id ? `${form.availableBranches} chi nhánh` : `${activeBranchCount} chi nhánh (dự kiến)`}
+              </div>
+            </div>
             <label className="sm-form-field"><span>Trạng thái</span><select className="sm-select" value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value as MasterMenuStatus })}><option value="active">Đang bán</option><option value="draft">Nháp</option><option value="inactive">Ngưng bán</option></select></label>
             <div className="sm-form-field sm-form-field--full">
               <span>URL ảnh</span>
@@ -262,7 +331,6 @@ export function OperationsDirectorMasterMenuPage() {
               </div>
             </div>
             <label className="sm-form-field sm-form-field--full"><span>Mô tả</span><textarea className="sm-textarea" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
-            <label className="operations-director-checkbox-pill"><input type="checkbox" checked={form.isCombo} onChange={(event) => setForm({ ...form, isCombo: event.target.checked })} />Là combo</label>
             <div className="operations-director-form-actions"><button className="sm-btn sm-btn--secondary" type="button" onClick={resetForm}>Hủy</button><button className="sm-btn sm-btn--primary" type="submit">Lưu món</button></div>
           </form>
         </section>
@@ -270,7 +338,6 @@ export function OperationsDirectorMasterMenuPage() {
 
       <OperationsDirectorSection
         title="Danh sách món master"
-        description="Quản lý trạng thái, giá bán và phạm vi áp dụng theo chi nhánh."
         action={<button className="sm-btn sm-btn--warning" type="button" onClick={handleSync}><i className="ti-reload" />Đồng bộ menu toàn chuỗi</button>}
       >
         <div className="operations-director-tab-row">
@@ -297,25 +364,141 @@ export function OperationsDirectorMasterMenuPage() {
         )}
       </OperationsDirectorSection>
 
-      <OperationsDirectorSection title="Quản lý combo" description="Tạo combo cấp chuỗi và quản lý trạng thái mở bán.">
-        <form className="sm-filter-row" onSubmit={handleAddCombo} style={{ marginBottom: 16 }}>
-          <input className="sm-input" placeholder="Tên combo mới" value={comboName} onChange={(event) => setComboName(event.target.value)} />
-          <input className="sm-input" type="number" min="1" placeholder="Giá combo" value={comboPrice} onChange={(event) => setComboPrice(event.target.value)} />
-          <button className="sm-btn sm-btn--primary" type="submit">Tạo combo nháp</button>
-        </form>
-        <div className="sm-list">
-          {combos.map((combo: MasterCombo) => (
-            <article className="sm-list-item" key={combo.id}>
-              <div className="sm-toolbar" style={{ marginBottom: 0 }}>
-                <div><p className="sm-list-item__title">{combo.name}</p><p className="sm-list-item__meta">{combo.description} • {combo.itemIds.length} món</p></div>
-                <div className="sm-filter-row"><strong>{formatVnd(combo.comboPrice)}</strong><span className={menuStatusBadge(combo.status)}>{menuStatusLabel(combo.status)}</span><button className="sm-btn sm-btn--secondary" type="button" onClick={() => { void updateCombo(combo.id, { status: combo.status === 'active' ? 'inactive' : 'active' }); }}>{combo.status === 'active' ? 'Ngưng' : 'Kích hoạt'}</button></div>
+      <OperationsDirectorSection title="Quản lý combo">
+        <form className="sm-form-grid" onSubmit={handleAddCombo} style={{ marginBottom: 24, gap: 16 }}>
+          <label className="sm-form-field">
+            <span>Tên combo mới</span>
+            <input className="sm-input" placeholder="Ví dụ: Combo Burger Standard" value={comboName} onChange={(event) => setComboName(event.target.value)} />
+          </label>
+          <div className="sm-form-field">
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, margin: 0 }}>
+                <span style={{ fontSize: '0.88rem', fontWeight: 500, color: '#334155' }}>Giá combo</span>
+                <input className="sm-input" type="number" min="1" placeholder="Ví dụ: 89000" value={comboPrice} onChange={(event) => setComboPrice(event.target.value)} style={{ width: '100%' }} />
+              </label>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <span style={{ fontSize: '0.88rem', fontWeight: 500, color: '#334155' }}>Giá gốc (tự động tính)</span>
+                <div style={{ padding: '0 12px', border: '1px solid #d8dee8', borderRadius: '14px', backgroundColor: '#f8fafc', minHeight: '42px', display: 'flex', alignItems: 'center', fontWeight: 700, color: '#475569', fontSize: '0.88rem', boxSizing: 'border-box' }}>
+                  {formatVnd(totalOriginalPrice)}
+                </div>
               </div>
-            </article>
-          ))}
+            </div>
+          </div>
+          <div className="sm-form-field sm-form-field--full">
+            <span>Hình ảnh combo</span>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              {comboImage && <img src={comboImage} alt="Preview" style={{ width: 38, height: 38, borderRadius: 4, objectFit: 'cover' }} />}
+              <label className="sm-btn sm-btn--secondary" style={{ cursor: 'pointer', margin: 0, padding: '8px 12px', display: 'inline-flex', alignItems: 'center', height: '38px', whiteSpace: 'nowrap' }}>
+                {uploadingCombo ? 'Đang tải...' : comboImage ? 'Đổi ảnh' : 'Tải ảnh combo'}
+                <input type="file" accept="image/*" onChange={handleComboImageUpload} style={{ display: 'none' }} disabled={uploadingCombo} />
+              </label>
+            </div>
+          </div>
+          
+          <div className="sm-form-field sm-form-field--full">
+            <span>Chọn các món lẻ làm thành phần cho combo</span>
+            <div style={{ 
+              display: 'grid', 
+              gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', 
+              gap: 8, 
+              maxHeight: 180, 
+              overflowY: 'auto', 
+              border: '1px solid #e2e8f0', 
+              padding: 12, 
+              borderRadius: 6,
+              backgroundColor: '#f8fafc' 
+            }}>
+              {singleItems.map((item) => (
+                <div key={item.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 8px', border: '1px solid #e2e8f0', borderRadius: 6, backgroundColor: '#ffffff' }}>
+                  <span style={{ fontSize: '0.85rem', fontWeight: 500, color: '#334155' }}>
+                    {item.name} <span style={{ color: '#64748b', fontSize: '0.78rem' }}>({formatVnd(item.basePrice)})</span>
+                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <button 
+                      type="button" 
+                      onClick={() => setSelectedItems(prev => {
+                        const nextQty = (prev[item.id] || 0) - 1;
+                        const next = { ...prev };
+                        if (nextQty <= 0) delete next[item.id];
+                        else next[item.id] = nextQty;
+                        return next;
+                      })}
+                      style={{ width: 24, height: 24, borderRadius: 4, border: '1px solid #cbd5e1', backgroundColor: '#f1f5f9', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold' }}
+                    >
+                      -
+                    </button>
+                    <span style={{ minWidth: 16, textAlign: 'center', fontWeight: 'bold', fontSize: '0.88rem' }}>
+                      {selectedItems[item.id] || 0}
+                    </span>
+                    <button 
+                      type="button" 
+                      onClick={() => setSelectedItems(prev => ({
+                        ...prev,
+                        [item.id]: (prev[item.id] || 0) + 1
+                      }))}
+                      style={{ width: 24, height: 24, borderRadius: 4, border: '1px solid #cbd5e1', backgroundColor: '#f1f5f9', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold' }}
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              ))}
+              {singleItems.length === 0 && <span className="sm-muted">Chưa có món lẻ hoạt động nào.</span>}
+            </div>
+          </div>
+
+          <div className="operations-director-form-actions" style={{ gridColumn: 'span 2' }}>
+            <button className="sm-btn sm-btn--primary" type="submit" disabled={uploadingCombo}>Tạo combo nháp</button>
+          </div>
+        </form>
+
+        <div className="sm-list">
+          {combos.map((combo: MasterCombo) => {
+            const counts: Record<number, number> = {};
+            combo.itemIds.forEach((id) => {
+              counts[id] = (counts[id] || 0) + 1;
+            });
+            const uniqueIds = Array.from(new Set(combo.itemIds));
+            const componentNames = uniqueIds
+              .map((id) => {
+                const item = masterMenuItems.find((m) => m.id === id);
+                if (!item) return null;
+                const count = counts[id];
+                return count > 1 ? `${count} x ${item.name}` : item.name;
+              })
+              .filter(Boolean)
+              .join(' + ');
+
+            return (
+              <article className="sm-list-item" key={combo.id}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 24, flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', gap: 12, alignItems: 'center', flex: '1 1 300px', minWidth: 0 }}>
+                    <img src={combo.image || '/images/Products/combo-placeholder.png'} alt={combo.name} style={{ width: 48, height: 48, borderRadius: 12, objectFit: 'cover', flexShrink: 0 }} />
+                    <div style={{ minWidth: 0 }}>
+                      <p className="sm-list-item__title" style={{ margin: 0, fontSize: '1rem', fontWeight: 700 }}>{combo.name}</p>
+                      <p className="sm-list-item__meta" style={{ margin: '4px 0 0', fontSize: '0.88rem', color: '#64748b', whiteSpace: 'normal', wordBreak: 'break-word' }}>
+                        {componentNames ? `Thành phần: ${componentNames}` : 'Chưa thiết lập món thành phần'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="sm-filter-row" style={{ flexShrink: 0, justifyContent: 'flex-end', marginLeft: 'auto', marginBottom: 0 }}>
+                    <strong>{formatVnd(combo.comboPrice)}</strong>
+                    <span className={menuStatusBadge(combo.status)}>{menuStatusLabel(combo.status)}</span>
+                    <button className="sm-btn sm-btn--secondary" type="button" onClick={() => { void updateCombo(combo.id, { status: combo.status === 'active' ? 'inactive' : 'active' }); }}>
+                      {combo.status === 'active' ? 'Ngừng' : 'Kích hoạt'}
+                    </button>
+                    <button className="sm-btn sm-btn--danger" type="button" onClick={() => { void handleDeleteCombo(combo.id, combo.name); }}>
+                      Xóa
+                    </button>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
         </div>
       </OperationsDirectorSection>
 
-      <OperationsDirectorSection title="Quản lý danh mục món ăn" description="Thêm, sửa hoặc xóa danh mục món ăn cho toàn hệ thống và POS.">
+      <OperationsDirectorSection title="Quản lý danh mục món ăn">
         <CategoryManagementSection
           categories={categories}
           addCategory={addCategory}

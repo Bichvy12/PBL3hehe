@@ -287,6 +287,66 @@ namespace VNL_FastFood.Server.Data
                     context.SaveChanges();
                 }
             }
+
+            // 11. Ensure Customer Feedbacks
+            if (!context.CustomerFeedbacks.Any())
+            {
+                context.CustomerFeedbacks.AddRange(new[]
+                {
+                    new CustomerFeedback { BranchID = "S001", CustomerName = "Hoàng Anh", Rating = 5, Content = "Combo gà rán còn nóng, chuẩn bị nhanh.", Status = "new", CreatedAt = DateTime.Parse("2026-04-26T10:30:00") },
+                    new CustomerFeedback { BranchID = "S001", CustomerName = "Minh Tú", Rating = 3, Content = "Đơn giao hơi chậm vào giờ trưa.", Status = "processing", CreatedAt = DateTime.Parse("2026-04-26T12:10:00") },
+                    new CustomerFeedback { BranchID = "S001", CustomerName = "Gia Hân", Rating = 4, Content = "Đồ uống ngon, bánh táo nên đóng gói kỹ hơn.", Status = "resolved", CreatedAt = DateTime.Parse("2026-04-24T13:12:00") },
+                });
+                context.SaveChanges();
+            }
+
+            // 12. Ensure Promotions
+            if (!context.Promotions.Any())
+            {
+                context.Promotions.AddRange(new[]
+                {
+                    new Promotion
+                    {
+                        Title = "WELCOME25",
+                        Code = "WELCOME25",
+                        Description = "Giảm 25.000đ cho đơn đầu tiên từ 120.000đ.",
+                        DiscountType = "fixed",
+                        DiscountValue = 25000,
+                        MinSubtotal = 120000,
+                        IsActive = true,
+                        StartDate = DateTime.Now.AddDays(-10),
+                        EndDate = DateTime.Now.AddDays(30),
+                        ApplicableChannel = "delivery"
+                    },
+                    new Promotion
+                    {
+                        Title = "FREESHIPDN",
+                        Code = "FREESHIPDN",
+                        Description = "Miễn phí ship tối đa 20.000đ cho khu vực được hỗ trợ.",
+                        DiscountType = "fixed",
+                        DiscountValue = 20000,
+                        MinSubtotal = 99000,
+                        IsActive = true,
+                        StartDate = DateTime.Now.AddDays(-10),
+                        EndDate = DateTime.Now.AddDays(30),
+                        ApplicableChannel = "delivery"
+                    },
+                    new Promotion
+                    {
+                        Title = "VNLFAST10",
+                        Code = "VNLFAST10",
+                        Description = "Giảm 10% cho đơn hàng đạt tối thiểu 100.000đ.",
+                        DiscountType = "percent",
+                        DiscountValue = 10,
+                        MinSubtotal = 100000,
+                        IsActive = true,
+                        StartDate = DateTime.Now.AddDays(-10),
+                        EndDate = DateTime.Now.AddDays(30),
+                        ApplicableChannel = "all"
+                    }
+                });
+                context.SaveChanges();
+            }
         }
     }
 }

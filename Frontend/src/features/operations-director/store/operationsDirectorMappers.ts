@@ -16,6 +16,7 @@ import type {
   RolePolicy,
   Supplier,
   TransferRequest,
+  OpsPromotion,
 } from '../types';
 
 /** Đọc thuộc tính linh hoạt (PascalCase / camelCase). */
@@ -114,7 +115,6 @@ export function mapBranchPerformanceRow(raw: unknown): BranchPerformance {
     orders: Number(pick(r, 'orders', 'Orders') ?? 0),
     growthRate: Number(pick(r, 'growthRate', 'GrowthRate') ?? 0),
     cancellationRate: Number(pick(r, 'cancellationRate', 'CancellationRate') ?? 0),
-    avgPreparationTime: Number(pick(r, 'avgPreparationTime', 'AvgPreparationTime') ?? 0),
     customerRating: Number(pick(r, 'customerRating', 'CustomerRating') ?? 0),
   };
 }
@@ -217,6 +217,7 @@ export function mapChainComboRow(raw: unknown): MasterCombo {
     comboPrice: Number(pick(r, 'comboPrice', 'ComboPrice') ?? 0),
     status,
     description: String(pick(r, 'description', 'Description') ?? ''),
+    image: String(pick(r, 'imagePath', 'ImagePath') ?? ''),
   };
 }
 
@@ -339,5 +340,26 @@ export function parseServiceResult(data: unknown): { success: boolean; message: 
     success: Boolean(o.success ?? o.Success),
     message: String(o.message ?? o.Message ?? ''),
     data: o.data !== undefined ? o.data : o.Data,
+  };
+}
+
+export function mapPromotionDto(raw: unknown): OpsPromotion {
+  const r = raw as Record<string, unknown>;
+  const id = pick(r, 'promotionID', 'PromotionID', 'id');
+  const start = pick<string | Date>(r, 'startDate', 'StartDate');
+  const end = pick<string | Date>(r, 'endDate', 'EndDate');
+
+  return {
+    id: String(id ?? ''),
+    title: String(pick(r, 'title', 'Title') ?? ''),
+    code: String(pick(r, 'code', 'Code') ?? ''),
+    applicableChannel: String(pick(r, 'applicableChannel', 'ApplicableChannel') ?? 'all'),
+    description: String(pick(r, 'description', 'Description') ?? ''),
+    discountType: (String(pick(r, 'discountType', 'DiscountType') ?? 'percent').toLowerCase() === 'fixed' ? 'fixed' : 'percent'),
+    discountValue: Number(pick(r, 'discountValue', 'DiscountValue') ?? 0),
+    minSubtotal: Number(pick(r, 'minSubtotal', 'MinSubtotal') ?? 0),
+    isActive: Boolean(pick(r, 'isActive', 'IsActive')),
+    startDate: start ? toIsoDate(start).slice(0, 10) : undefined,
+    endDate: end ? toIsoDate(end).slice(0, 10) : undefined,
   };
 }

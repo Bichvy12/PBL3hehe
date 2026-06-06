@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import './landing-page.css';
+import { deliveryApi } from '../../delivery/api/deliveryApi';
 
 /*
   ẢNH CẦN CHUẨN BỊ:
@@ -34,7 +35,7 @@ const heroSlides = [
   },
 ];
 
-const featuredMenu = [
+const fallbackFeaturedMenu = [
   {
     title: 'Burger bò phô mai',
     description: 'Thịt bò nướng, phô mai tan chảy, rau tươi.',
@@ -61,7 +62,7 @@ const featuredMenu = [
   },
 ];
 
-const promoCodes = [
+const fallbackPromoCodes = [
   {
     code: 'Mã VNLNEW',
     text: 'Giảm 20% cho đơn đầu tiên.',
@@ -92,6 +93,8 @@ const stats = [
 
 export function LandingPage() {
   const [currentSlide, setCurrentSlide] = useState(0);
+  const [featuredMenu, setFeaturedMenu] = useState(fallbackFeaturedMenu);
+  const [promoCodes, setPromoCodes] = useState(fallbackPromoCodes);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -99,6 +102,48 @@ export function LandingPage() {
     }, 4000);
 
     return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    const fetchFeatured = async () => {
+      try {
+        const res = await deliveryApi.getFeaturedProducts();
+        if (res.data && Array.isArray(res.data) && res.data.length > 0) {
+          const mapped = res.data.map((item: any) => ({
+            title: item.name,
+            description: item.description,
+            price: `${item.basePrice.toLocaleString('vi-VN')}đ`,
+            image: item.image,
+          }));
+          setFeaturedMenu(mapped);
+        }
+      } catch (error) {
+        console.warn("⚠️ Không thể tải danh sách thực đơn nổi bật từ API, đang dùng dữ liệu dự phòng:", error);
+      }
+    };
+    
+    const fetchPromotions = async () => {
+      try {
+        const res = await deliveryApi.getActivePromotions("delivery");
+        if (res.data && Array.isArray(res.data) && res.data.length > 0) {
+          const mapped = res.data.map((p: any) => ({
+            code: `Mã ${p.code}`,
+            text: p.description || p.title,
+          }));
+          if (mapped.length < 3) {
+            const extra = fallbackPromoCodes.filter(f => !mapped.some((m: any) => m.code === f.code));
+            setPromoCodes([...mapped, ...extra].slice(0, 3));
+          } else {
+            setPromoCodes(mapped.slice(0, 3));
+          }
+        }
+      } catch (error) {
+        console.warn("⚠️ Không thể tải danh sách khuyến mãi từ API, đang dùng dữ liệu dự phòng:", error);
+      }
+    };
+
+    fetchFeatured();
+    fetchPromotions();
   }, []);
 
   const goPrev = () => {

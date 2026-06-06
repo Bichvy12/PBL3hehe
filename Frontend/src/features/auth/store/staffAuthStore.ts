@@ -22,6 +22,7 @@ export interface StaffAccount {
   branchName: string;
   managerAccountId?: string;
   status: StaffAccountStatus;
+  dateOfBirth?: string;
 }
 
 export interface StaffPasswordResetRequest {
@@ -46,8 +47,8 @@ interface StaffAuthState {
   passwordResetRequests: StaffPasswordResetRequest[];
   signInStaff: (identity: string, password: string, role: StoreManagerRole) => Promise<{ ok: boolean; message: string; account?: StaffAccount }>;
   requestPasswordReset: (identity: string, role: StoreManagerRole) => { ok: boolean; message: string; request?: StaffPasswordResetRequest };
-  resolvePasswordResetRequest: (requestId: string, resolvedBy: string) => { ok: boolean; message: string; temporaryPassword?: string };
-  updateStaffAccountProfile: (accountId: string, payload: StaffProfileUpdatePayload) => { ok: boolean; message: string; account?: StaffAccount };
+  resolvePasswordResetRequest: (requestId: string, resolvedBy: string, customPassword?: string) => { ok: boolean; message: string; temporaryPassword?: string };
+  updateStaffAccountProfile: (accountId: string, payload: StaffProfileUpdatePayload) => Promise<{ ok: boolean; message: string; account?: StaffAccount }>;
   findAccountById: (accountId?: string | null) => StaffAccount | null;
 }
 
@@ -72,6 +73,7 @@ const initialAccounts: StaffAccount[] = [
     branchId: 'all-branches',
     branchName: 'Toàn chuỗi VNL FastFood',
     status: 'active',
+    dateOfBirth: '1995-01-01',
   },
   {
     id: 'mgr-001',
@@ -86,6 +88,7 @@ const initialAccounts: StaffAccount[] = [
     branchName: 'VNL FastFood - Hải Châu',
     managerAccountId: 'od-001',
     status: 'active',
+    dateOfBirth: '1995-01-01',
   },
   {
     id: 'mgr-002',
@@ -100,6 +103,7 @@ const initialAccounts: StaffAccount[] = [
     branchName: 'VNL FastFood - Sơn Trà',
     managerAccountId: 'od-001',
     status: 'active',
+    dateOfBirth: '1995-01-01',
   },
   {
     id: 'mgr-003',
@@ -114,6 +118,7 @@ const initialAccounts: StaffAccount[] = [
     branchName: 'VNL FastFood - Huế Center',
     managerAccountId: 'od-001',
     status: 'active',
+    dateOfBirth: '1995-01-01',
   },
   {
     id: 'emp-001',
@@ -128,6 +133,7 @@ const initialAccounts: StaffAccount[] = [
     branchName: 'VNL FastFood - Hải Châu',
     managerAccountId: 'mgr-001',
     status: 'active',
+    dateOfBirth: '1995-01-01',
   },
   {
     id: 'emp-002',
@@ -142,6 +148,7 @@ const initialAccounts: StaffAccount[] = [
     branchName: 'VNL FastFood - Hải Châu',
     managerAccountId: 'mgr-001',
     status: 'active',
+    dateOfBirth: '1995-01-01',
   },
   {
     id: 'emp-003',
@@ -156,6 +163,7 @@ const initialAccounts: StaffAccount[] = [
     branchName: 'VNL FastFood - Hải Châu',
     managerAccountId: 'mgr-001',
     status: 'locked',
+    dateOfBirth: '1995-01-01',
   },
 ];
 
@@ -260,7 +268,14 @@ export const useStaffAuthStore = create<StaffAuthState>()(
           
           return { ok: false, message: "Sai tài khoản hoặc mật khẩu từ Server!" };
 
-        } catch (error) {
+        } catch (error: any) {
+          if (error?.response) {
+            return {
+              ok: false,
+              message: error.response.data?.message || "Sai tài khoản, mật khẩu hoặc vai trò!"
+            };
+          }
+
           console.warn("⚠️ API C# đang tắt hoặc lỗi, tự động chuyển sang chế độ OFFLINE (Mock Data)...");
           
           // 2. FALLBACK: DÙNG LẠI MOCK DATA NẾU C# LỖI
@@ -330,14 +345,28 @@ export const useStaffAuthStore = create<StaffAuthState>()(
         return { ok: true, message: `Đã gửi yêu cầu cấp lại mật khẩu đến ${targetLabel}.`, request };
       },
 
-      resolvePasswordResetRequest: (requestId, resolvedBy) => {
+      resolvePasswordResetRequest: (requestId, resolvedBy, customPassword) => {
         const request = get().passwordResetRequests.find((item) => item.id === requestId);
         if (!request) return { ok: false, message: 'Không tìm thấy yêu cầu.' };
         if (request.status === 'resolved') {
           return { ok: false, message: 'Yêu cầu này đã được xử lý rồi.', temporaryPassword: request.temporaryPassword };
         }
 
-        const temporaryPassword = generateTemporaryPassword();
+        let temporaryPassword = customPassword;
+        if (!temporaryPassword) {
+          const account = get().accounts.find((a) => a.id === request.requesterAccountId);
+          if (account && account.dateOfBirth) {
+            const dateOnly = account.dateOfBirth.split('T')[0];
+            const parts = dateOnly.split('-'); // YYYY-MM-DD
+            if (parts.length === 3) {
+              temporaryPassword = `${parts[2]}${parts[1]}${parts[0]}`;
+            }
+          }
+        }
+        if (!temporaryPassword) {
+          temporaryPassword = generateTemporaryPassword();
+        }
+
         const resolvedAt = new Date().toISOString();
 
         set((state) => ({
@@ -352,34 +381,69 @@ export const useStaffAuthStore = create<StaffAuthState>()(
         return { ok: true, message: `Đã cấp lại mật khẩu cho ${request.username}.`, temporaryPassword };
       },
 
-      updateStaffAccountProfile: (accountId, payload) => {
-        const account = get().accounts.find((item) => item.id === accountId);
-        if (!account) return { ok: false, message: 'Không tìm thấy tài khoản.' };
+      updateStaffAccountProfile: async (accountId, payload) => {
+        try {
+          const response = await axiosClient.put('/auth/staff-profile', {
+            fullName: payload.fullName,
+            email: payload.email,
+            currentPassword: payload.currentPassword,
+            newPassword: payload.newPassword,
+          });
 
-        const nextPassword = payload.newPassword?.trim();
-        if (nextPassword) {
-          if (payload.currentPassword !== account.password) {
-            return { ok: false, message: 'Mật khẩu hiện tại chưa đúng.' };
+          if (response.data.ok) {
+            const dbAcc = response.data.account;
+            const updatedAccount: StaffAccount = {
+              id: dbAcc.id,
+              username: dbAcc.username,
+              password: payload.newPassword || '',
+              fullName: dbAcc.fullName,
+              email: dbAcc.email,
+              phone: dbAcc.phone,
+              role: dbAcc.role,
+              title: formatStaffRole(dbAcc.role),
+              branchId: dbAcc.branchId,
+              branchName: dbAcc.branchName || 'VNL FastFood',
+              status: 'active',
+            };
+
+            set((state) => ({
+              accounts: state.accounts.map((item) => item.id === accountId ? updatedAccount : item),
+            }));
+
+            return { ok: true, message: response.data.message || 'Đã cập nhật thông tin cá nhân.', account: updatedAccount };
+          }
+          return { ok: false, message: response.data.message || 'Cập nhật thất bại.' };
+        } catch (error: any) {
+          console.warn("⚠️ Không thể kết nối tới Backend, tự động chuyển sang chế độ OFFLINE (Mock Data)...");
+
+          const account = get().accounts.find((item) => item.id === accountId);
+          if (!account) return { ok: false, message: 'Không tìm thấy tài khoản (Offline Mode).' };
+
+          const nextPassword = payload.newPassword?.trim();
+          if (nextPassword) {
+            if (payload.currentPassword !== account.password) {
+              return { ok: false, message: 'Mật khẩu hiện tại chưa đúng (Offline Mode).' };
+            }
+
+            if (nextPassword.length < 6) {
+              return { ok: false, message: 'Mật khẩu mới phải có ít nhất 6 ký tự (Offline Mode).' };
+            }
           }
 
-          if (nextPassword.length < 6) {
-            return { ok: false, message: 'Mật khẩu mới phải có ít nhất 6 ký tự.' };
-          }
+          const updatedAccount: StaffAccount = {
+            ...account,
+            fullName: payload.fullName.trim(),
+            email: payload.email.trim(),
+            phone: payload.phone.trim(),
+            password: nextPassword || account.password,
+          };
+
+          set((state) => ({
+            accounts: state.accounts.map((item) => item.id === accountId ? updatedAccount : item),
+          }));
+
+          return { ok: true, message: 'Đã cập nhật thông tin cá nhân (Offline Mode).', account: updatedAccount };
         }
-
-        const updatedAccount: StaffAccount = {
-          ...account,
-          fullName: payload.fullName.trim(),
-          email: payload.email.trim(),
-          phone: payload.phone.trim(),
-          password: nextPassword || account.password,
-        };
-
-        set((state) => ({
-          accounts: state.accounts.map((item) => item.id === accountId ? updatedAccount : item),
-        }));
-
-        return { ok: true, message: 'Đã cập nhật thông tin cá nhân.', account: updatedAccount };
       },
 
       findAccountById: (accountId) => get().accounts.find((item) => item.id === accountId) ?? null,

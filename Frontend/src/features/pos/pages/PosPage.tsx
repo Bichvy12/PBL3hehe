@@ -273,44 +273,6 @@ export function PosPage() {
               />
               {orders.length} order đang mở
             </span>
-
-            <button
-              type="button"
-              style={{
-                width: 42,
-                height: 42,
-                borderRadius: '50%',
-                border: 'none',
-                background: '#F3F4F6',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '1.1rem',
-                cursor: 'pointer',
-              }}
-              title="Thông báo"
-            >
-              🔔
-            </button>
-
-            <button
-              type="button"
-              style={{
-                width: 42,
-                height: 42,
-                borderRadius: '50%',
-                border: 'none',
-                background: '#F3F4F6',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '1.1rem',
-                cursor: 'pointer',
-              }}
-              title="Tài khoản"
-            >
-              👤
-            </button>
           </div>
         </div>
 

@@ -17,6 +17,7 @@ import {
   mapSupplierRow,
   mapTransferRequestDto,
   parseServiceResult,
+  mapPromotionDto,
 } from './operationsDirectorMappers';
 import type {
   BomItem,
@@ -35,8 +36,10 @@ import type {
   PricingPolicy,
   ProcessPolicy,
   RolePolicy,
+  ReportPeriod,
   Supplier,
   TransferRequest,
+  OpsPromotion,
 } from '../types';
 
 interface OperationsDirectorState {
@@ -56,17 +59,22 @@ interface OperationsDirectorState {
   rolePolicies: RolePolicy[];
   pricingPolicies: PricingPolicy[];
   processPolicies: ProcessPolicy[];
+  promotions: OpsPromotion[];
   menuSync: MenuSyncState;
   branchInventoryMatrix: { branches: any[]; matrix: any[] };
   fetchBranchInventoryMatrix: () => Promise<void>;
 
   hydrateFromApi: () => Promise<void>;
   fetchDashboardSummary: () => Promise<void>;
+  fetchReportsData: (period: ReportPeriod) => Promise<void>;
   fetchBranches: () => Promise<void>;
   fetchManagers: () => Promise<void>;
   fetchMasterMenu: () => Promise<void>;
   fetchSupplyData: () => Promise<void>;
   fetchOperationsCatalog: () => Promise<void>;
+  fetchPromotions: () => Promise<void>;
+  createPromotion: (data: Omit<OpsPromotion, 'id' | 'isActive'>) => Promise<boolean>;
+  togglePromotion: (id: string) => Promise<void>;
 
   addBranch: (payload: Omit<OperationsBranch, 'id' | 'revenueToday' | 'orderToday' | 'staffCount'>) => Promise<void>;
   updateBranch: (branchId: string, payload: Partial<OperationsBranch>) => Promise<void>;
@@ -79,6 +87,7 @@ interface OperationsDirectorState {
   updateMenuPrice: (itemId: string, basePrice: number) => Promise<void>;
   addCombo: (payload: Omit<MasterCombo, 'id'>) => Promise<boolean>;
   updateCombo: (comboId: string, payload: Partial<MasterCombo>) => Promise<void>;
+  deleteCombo: (comboId: string) => Promise<boolean>;
   syncMenuToBranches: () => Promise<void>;
 
   addIngredient: (payload: Omit<Ingredient, 'id'>) => Promise<boolean>;
@@ -135,6 +144,7 @@ export const useOperationsDirectorStore = create<OperationsDirectorState>((set, 
   rolePolicies: [],
   pricingPolicies: [],
   processPolicies: [],
+  promotions: [],
   menuSync: { status: 'idle', affectedBranches: 0 },
   categories: [],
   branchInventoryMatrix: { branches: [], matrix: [] },
@@ -174,13 +184,77 @@ export const useOperationsDirectorStore = create<OperationsDirectorState>((set, 
 
       const sortedPerf = [...branchPerformance].sort((a, b) => b.revenue - a.revenue);
 
+      const kpisRaw = Array.isArray((summaryRes.data as any).kpis) ? (summaryRes.data as any).kpis : [];
+      const operationKpis = kpisRaw.map((k: any) => ({
+        id: String(k.id),
+        name: String(k.name),
+        value: Number(k.value),
+        target: Number(k.target),
+        unit: String(k.unit),
+        status: String(k.status) as any,
+      }));
+
       set({
         revenueStats: [revenueStatsToday],
         bestSellers,
         branchPerformance: sortedPerf,
+        operationKpis,
       });
     } catch (error) {
       console.warn('Không tải được tổng quan dashboard:', error);
+    }
+  },
+
+  fetchReportsData: async (period) => {
+    try {
+      const [revRes, perfRes] = await Promise.all([
+        opsDirectorApi.getRevenueStats(period),
+        opsDirectorApi.getBranchPerformance(period),
+      ]);
+
+      const revData = revRes.data;
+      const revenueStat = {
+        period: revData.period as ReportPeriod,
+        revenue: Number(revData.revenue),
+        orders: Number(revData.orders),
+        averageOrderValue: Number(revData.averageOrderValue),
+        growthRate: Number(revData.growthRate),
+      };
+
+      const perfRaw = Array.isArray(perfRes.data) ? perfRes.data : [];
+      const branchPerformance = perfRaw.map((row) => mapBranchPerformanceRow(row));
+      const sortedPerf = [...branchPerformance].sort((a, b) => b.revenue - a.revenue);
+
+      const bestSellersRaw = Array.isArray(revData.bestSellers) ? revData.bestSellers : [];
+      const bestSellers = bestSellersRaw.map((item: any) => ({
+        productId: String(item.productId || ''),
+        productName: String(item.productName || ''),
+        quantitySold: Number(item.quantitySold || 0),
+        revenue: Number(item.revenue || 0),
+        contributionRate: Number(item.contributionRate || 0)
+      }));
+
+      const kpisRaw = Array.isArray(revData.kpis) ? revData.kpis : [];
+      const operationKpis = kpisRaw.map((k: any) => ({
+        id: String(k.id),
+        name: String(k.name),
+        value: Number(k.value),
+        target: Number(k.target),
+        unit: String(k.unit),
+        status: String(k.status) as any
+      }));
+
+      set((state) => {
+        const otherStats = state.revenueStats.filter((x) => x.period !== period);
+        return {
+          revenueStats: [...otherStats, revenueStat],
+          branchPerformance: sortedPerf,
+          bestSellers,
+          operationKpis,
+        };
+      });
+    } catch (error) {
+      console.warn(`Không tải được báo cáo cho kỳ ${period}:`, error);
     }
   },
 
@@ -247,6 +321,7 @@ export const useOperationsDirectorStore = create<OperationsDirectorState>((set, 
       store.fetchOperationsCatalog(),
       store.fetchCategories(),
       store.fetchBranchInventoryMatrix(),
+      store.fetchPromotions(),
     ]);
   },
 
@@ -387,6 +462,7 @@ export const useOperationsDirectorStore = create<OperationsDirectorState>((set, 
         return;
       }
       await get().fetchMasterMenu();
+      await get().fetchOperationsCatalog();
     } catch (error) {
       console.error(error);
       window.alert('Lỗi khi cập nhật món.');
@@ -404,6 +480,7 @@ export const useOperationsDirectorStore = create<OperationsDirectorState>((set, 
         return;
       }
       await get().fetchMasterMenu();
+      await get().fetchOperationsCatalog();
     } catch (error) {
       console.error(error);
       window.alert('Lỗi khi ngưng bán món.');
@@ -421,6 +498,7 @@ export const useOperationsDirectorStore = create<OperationsDirectorState>((set, 
         return;
       }
       await get().fetchMasterMenu();
+      await get().fetchOperationsCatalog();
     } catch (error) {
       console.error(error);
       window.alert('Lỗi khi cập nhật giá.');
@@ -434,6 +512,7 @@ export const useOperationsDirectorStore = create<OperationsDirectorState>((set, 
         description: payload.description,
         comboPrice: payload.comboPrice,
         status: payload.status,
+        imagePath: payload.image,
         masterMenuItemIDs: payload.itemIds.map((x) => Number(x)).filter((n) => !Number.isNaN(n)),
       });
       const result = parseServiceResult(res.data);
@@ -442,6 +521,7 @@ export const useOperationsDirectorStore = create<OperationsDirectorState>((set, 
         return false;
       }
       await get().fetchOperationsCatalog();
+      await get().fetchMasterMenu();
       return true;
     } catch (error) {
       console.error(error);
@@ -459,6 +539,7 @@ export const useOperationsDirectorStore = create<OperationsDirectorState>((set, 
       if (payload.description !== undefined) body.description = payload.description;
       if (payload.comboPrice !== undefined) body.comboPrice = payload.comboPrice;
       if (payload.status !== undefined) body.status = payload.status;
+      if (payload.image !== undefined) body.imagePath = payload.image;
       if (payload.itemIds !== undefined) {
         body.masterMenuItemIDs = payload.itemIds.map((x) => Number(x)).filter((n) => !Number.isNaN(n));
       }
@@ -469,9 +550,30 @@ export const useOperationsDirectorStore = create<OperationsDirectorState>((set, 
         return;
       }
       await get().fetchOperationsCatalog();
+      await get().fetchMasterMenu();
     } catch (error) {
       console.error(error);
       window.alert('Lỗi khi cập nhật combo.');
+    }
+  },
+
+  deleteCombo: async (comboId) => {
+    const id = Number(comboId);
+    if (Number.isNaN(id)) return false;
+    try {
+      const res = await opsDirectorApi.deleteChainCombo(id);
+      const result = parseServiceResult(res.data);
+      if (!result.success) {
+        window.alert(result.message || 'Xóa combo thất bại.');
+        return false;
+      }
+      await get().fetchOperationsCatalog();
+      await get().fetchMasterMenu();
+      return true;
+    } catch (error) {
+      console.error(error);
+      window.alert('Lỗi khi xóa combo.');
+      return false;
     }
   },
 
@@ -844,6 +946,58 @@ export const useOperationsDirectorStore = create<OperationsDirectorState>((set, 
       console.error(error);
       window.alert(error.response?.data?.message || 'Lỗi khi xóa danh mục. Danh mục này có thể đang chứa món ăn.');
       return false;
+    }
+  },
+
+  fetchPromotions: async () => {
+    try {
+      const res = await opsDirectorApi.getPromotions();
+      const raw = Array.isArray(res.data) ? res.data : [];
+      set({ promotions: raw.map(mapPromotionDto) });
+    } catch (error) {
+      console.warn('Không tải được danh sách khuyến mãi:', error);
+    }
+  },
+
+  createPromotion: async (payload) => {
+    try {
+      const res = await opsDirectorApi.createPromotion({
+        title: payload.title,
+        code: payload.code.trim().toUpperCase(),
+        applicableChannel: payload.applicableChannel,
+        description: payload.description,
+        discountType: payload.discountType,
+        discountValue: payload.discountValue,
+        minSubtotal: payload.minSubtotal,
+        startDate: payload.startDate ? `${payload.startDate}T00:00:00` : undefined,
+        endDate: payload.endDate ? `${payload.endDate}T23:59:59` : undefined,
+      });
+      const result = parseServiceResult(res.data);
+      if (!result.success) {
+        window.alert(result.message || 'Không tạo được khuyến mãi.');
+        return false;
+      }
+      await get().fetchPromotions();
+      return true;
+    } catch (error: any) {
+      console.error(error);
+      window.alert(error.response?.data?.message || 'Lỗi khi tạo khuyến mãi.');
+      return false;
+    }
+  },
+
+  togglePromotion: async (id) => {
+    try {
+      const res = await opsDirectorApi.togglePromotion(Number(id));
+      const result = parseServiceResult(res.data);
+      if (!result.success) {
+        window.alert(result.message || 'Không thay đổi được trạng thái.');
+        return;
+      }
+      await get().fetchPromotions();
+    } catch (error: any) {
+      console.error(error);
+      window.alert(error.response?.data?.message || 'Lỗi khi thay đổi trạng thái khuyến mãi.');
     }
   },
 }));

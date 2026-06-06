@@ -109,7 +109,6 @@ export function StoreManagerEmployeesPage() {
       <StoreManagerPageHeading
         eyebrow="Branch workforce"
         title="Quản lý nhân sự chi nhánh"
-        description="Tạo, cập nhật và khóa tài khoản nhân viên thuộc chi nhánh hiện tại. Không hiển thị nhân viên của chi nhánh khác."
         action={<button className="sm-btn sm-btn--primary" type="button" onClick={openCreate}><i className="ti-plus" />Thêm nhân viên</button>}
       />
 

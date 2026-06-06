@@ -170,5 +170,6 @@ export interface DeliveryOrder {
   items: DeliveryOrderItem[];
   deliveryInstructions?: string;
   deliveryAddress?: string;
+  branchId?: string;
   timeline: DeliveryOrderTimelineEvent[];
 }

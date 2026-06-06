@@ -108,7 +108,6 @@ export function OperationsDirectorBranchesPage() {
       <OperationsDirectorPageHeading
         eyebrow="Chain system"
         title="Quản lý hệ thống chuỗi"
-        description="Quản lý danh sách chi nhánh toàn chuỗi, trạng thái hoạt động và người phụ trách chi nhánh."
         action={<button className="sm-btn sm-btn--primary" type="button" onClick={() => setIsFormOpen(true)}><i className="ti-plus" />Thêm chi nhánh</button>}
       />
 
@@ -143,7 +142,7 @@ export function OperationsDirectorBranchesPage() {
         </section>
       ) : null}
 
-      <OperationsDirectorSection title="Danh sách chi nhánh" description="Lọc theo trạng thái, thành phố hoặc tìm nhanh theo mã/tên chi nhánh.">
+      <OperationsDirectorSection title="Danh sách chi nhánh">
         <div className="sm-toolbar">
           <div className="sm-filter-row">
             <input className="sm-input" placeholder="Tìm tên/mã chi nhánh" value={search} onChange={(event) => setSearch(event.target.value)} />

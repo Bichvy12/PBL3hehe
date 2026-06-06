@@ -34,6 +34,7 @@ namespace VNL_FastFood.Server.Data
         public DbSet<OpsPricingPolicy> OpsPricingPolicies { get; set; }
         public DbSet<OpsProcessPolicy> OpsProcessPolicies { get; set; }
         public DbSet<BranchInventory> BranchInventories { get; set; }
+        public DbSet<CustomerFeedback> CustomerFeedbacks { get; set; }
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -119,6 +120,12 @@ namespace VNL_FastFood.Server.Data
             modelBuilder.Entity<BranchInventory>(entity =>
             {
                 entity.HasIndex(bi => new { bi.BranchID, bi.IngredientID }).IsUnique();
+            });
+
+            modelBuilder.Entity<Promotion>(entity =>
+            {
+                entity.HasIndex(p => p.Code).IsUnique();
+                entity.Property(p => p.ApplicableChannel).HasDefaultValue("all");
             });
         }
     }

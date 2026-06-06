@@ -187,11 +187,11 @@ export const chainRevenueStatsMock: ChainRevenueStat[] = [
 ];
 
 export const branchPerformanceMock: BranchPerformance[] = [
-  { branchId: 'branch-hai-chau', branchName: 'VNL FastFood - Hải Châu', revenue: 28450000, orders: 264, growthRate: 13.8, cancellationRate: 1.6, avgPreparationTime: 8.2, customerRating: 4.7 },
-  { branchId: 'branch-son-tra', branchName: 'VNL FastFood - Sơn Trà', revenue: 21900000, orders: 201, growthRate: 10.1, cancellationRate: 2.4, avgPreparationTime: 9.1, customerRating: 4.5 },
-  { branchId: 'branch-hue-center', branchName: 'VNL FastFood - Huế Center', revenue: 16780000, orders: 154, growthRate: 7.3, cancellationRate: 2.1, avgPreparationTime: 9.6, customerRating: 4.4 },
-  { branchId: 'branch-quy-nhon', branchName: 'VNL FastFood - Quy Nhơn', revenue: 12440000, orders: 118, growthRate: 5.8, cancellationRate: 3.2, avgPreparationTime: 10.4, customerRating: 4.2 },
-  { branchId: 'branch-tam-ky', branchName: 'VNL FastFood - Tam Kỳ', revenue: 0, orders: 0, growthRate: -100, cancellationRate: 0, avgPreparationTime: 0, customerRating: 0 },
+  { branchId: 'branch-hai-chau', branchName: 'VNL FastFood - Hải Châu', revenue: 28450000, orders: 264, growthRate: 13.8, cancellationRate: 1.6, customerRating: 4.7 },
+  { branchId: 'branch-son-tra', branchName: 'VNL FastFood - Sơn Trà', revenue: 21900000, orders: 201, growthRate: 10.1, cancellationRate: 2.4, customerRating: 4.5 },
+  { branchId: 'branch-hue-center', branchName: 'VNL FastFood - Huế Center', revenue: 16780000, orders: 154, growthRate: 7.3, cancellationRate: 2.1, customerRating: 4.4 },
+  { branchId: 'branch-quy-nhon', branchName: 'VNL FastFood - Quy Nhơn', revenue: 12440000, orders: 118, growthRate: 5.8, cancellationRate: 3.2, customerRating: 4.2 },
+  { branchId: 'branch-tam-ky', branchName: 'VNL FastFood - Tam Kỳ', revenue: 0, orders: 0, growthRate: -100, cancellationRate: 0, customerRating: 0 },
 ];
 
 export const chainBestSellersMock: ChainBestSeller[] = [
@@ -203,7 +203,6 @@ export const chainBestSellersMock: ChainBestSeller[] = [
 ];
 
 export const operationKpisMock: OperationKpi[] = [
-  { id: 'kpi-001', name: 'Thời gian chuẩn bị trung bình', value: 8.9, target: 10, unit: 'phút', status: 'good' },
   { id: 'kpi-002', name: 'Tỷ lệ hủy đơn', value: 2.2, target: 2, unit: '%', status: 'warning' },
   { id: 'kpi-003', name: 'Tỷ lệ hết món', value: 3.8, target: 3, unit: '%', status: 'warning' },
   { id: 'kpi-004', name: 'Điểm hài lòng khách hàng', value: 4.5, target: 4.6, unit: '/5', status: 'warning' },

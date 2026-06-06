@@ -106,7 +106,6 @@ export function DeliveryHomePage() {
                     name="email"
                     className="delivery-home-page__input"
                     type="text"
-                    defaultValue="lan.nguyen@example.com"
                     placeholder="Enter your email or phone"
                     onChange={clearSignInError}
                   />
@@ -119,7 +118,6 @@ export function DeliveryHomePage() {
                     name="password"
                     className="delivery-home-page__input"
                     type="password"
-                    defaultValue="VnlFastfood1"
                     placeholder="Enter password"
                     onChange={clearSignInError}
                   />

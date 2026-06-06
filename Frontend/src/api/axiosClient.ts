@@ -23,7 +23,7 @@ const axiosClient = axios.create({
 axiosClient.interceptors.request.use((config) => {
   const url = config.url ?? '';
 
-  if (url.startsWith('/auth/')) {
+  if (url.startsWith('/auth/') && url !== '/auth/staff-profile') {
     return config;
   }
 

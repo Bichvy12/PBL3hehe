@@ -36,7 +36,6 @@ export function StoreManagerBranchMenuPage() {
       <StoreManagerPageHeading
         eyebrow="Branch menu availability"
         title="Menu chi nhánh"
-        description="Menu chính được hiển thị ở chế độ read-only. Quản lý chi nhánh chỉ được bật/tắt món và cập nhật tình trạng còn/hết món theo chi nhánh, không sửa tên món, giá gốc, mô tả hoặc danh mục gốc."
       />
 
       <section className="sm-card">

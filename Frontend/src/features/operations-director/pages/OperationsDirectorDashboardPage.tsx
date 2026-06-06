@@ -19,6 +19,7 @@ export function OperationsDirectorDashboardPage() {
 
   const passwordResetRequests = useStaffAuthStore((state) => state.passwordResetRequests);
   const resolvePasswordResetRequest = useStaffAuthStore((state) => state.resolvePasswordResetRequest);
+  const accounts = useStaffAuthStore((state) => state.accounts);
 
   const todayStats = revenueStats.find((item) => item.period === 'today') ?? {
     period: 'today' as const,
@@ -35,11 +36,16 @@ export function OperationsDirectorDashboardPage() {
   const kpiRate = operationKpis.length > 0 ? Math.round((goodKpis / operationKpis.length) * 100) : 0;
   const inactiveIngredients = ingredients.filter((item) => item.status === 'inactive').length;
   const maxRevenue = Math.max(...branchPerformance.map((branch) => branch.revenue), 1);
-  const pendingManagerPasswordRequests = passwordResetRequests.filter((request) => (
-    request.status === 'pending'
-    && request.targetRole === 'OPERATIONS_DIRECTOR'
-    && request.targetAccountId === session?.accountId
-  ));
+  const pendingManagerPasswordRequests = passwordResetRequests.filter((request) => {
+    const targetAccount = accounts.find((a) => a.id === request.targetAccountId);
+    const isTargetMe = request.targetAccountId === session?.accountId 
+      || (targetAccount && targetAccount.username === session?.username);
+    return (
+      request.status === 'pending'
+      && request.targetRole === 'OPERATIONS_DIRECTOR'
+      && isTargetMe
+    );
+  });
 
   const handleResolvePasswordRequest = (requestId: string) => {
     const result = resolvePasswordResetRequest(requestId, session?.fullName ?? 'Giám đốc vận hành');
@@ -56,8 +62,6 @@ export function OperationsDirectorDashboardPage() {
       <OperationsDirectorPageHeading
         eyebrow="Operations center"
         title="Tổng quan vận hành toàn chuỗi"
-        description="Theo dõi doanh thu, chi nhánh, hiệu suất vận hành, cảnh báo cấp chuỗi và yêu cầu cấp lại mật khẩu của quản lý chi nhánh."
-        action={<button className="sm-btn sm-btn--secondary" type="button">Tải khi mở Operations Center</button>}
       />
 
       <div className="sm-grid sm-grid--stats" style={{ marginBottom: 18 }}>
@@ -69,7 +73,7 @@ export function OperationsDirectorDashboardPage() {
       </div>
 
       {(pendingManagerPasswordRequests.length > 0 || resetResult) ? (
-        <OperationsDirectorSection title="Yêu cầu quên mật khẩu của quản lý chi nhánh" description="Khi quản lý chi nhánh quên mật khẩu, yêu cầu sẽ chuyển về giám đốc vận hành để cấp mật khẩu tạm.">
+        <OperationsDirectorSection title="Yêu cầu quên mật khẩu của quản lý chi nhánh">
           {resetResult ? <p className="sm-badge sm-badge--green" style={{ width: 'fit-content' }}>{resetResult}</p> : null}
           <div className="sm-list">
             {pendingManagerPasswordRequests.map((request) => (
@@ -90,7 +94,7 @@ export function OperationsDirectorDashboardPage() {
       ) : null}
 
       <div className="sm-grid sm-grid--two">
-        <OperationsDirectorSection title="Top 5 chi nhánh doanh thu cao" description="So sánh nhanh hiệu suất theo doanh thu trong ngày.">
+        <OperationsDirectorSection title="Top 5 chi nhánh doanh thu cao">
           {branchPerformance.slice(0, 5).map((branch) => (
             <div className="sm-chart-row" key={branch.branchId}>
               <strong>{branch.branchName}</strong>
@@ -102,7 +106,7 @@ export function OperationsDirectorDashboardPage() {
           ))}
         </OperationsDirectorSection>
 
-        <OperationsDirectorSection title="Cảnh báo vận hành" description="Các điểm cần kiểm tra trước khi kết thúc ngày.">
+        <OperationsDirectorSection title="Cảnh báo vận hành">
           <div className="operations-director-alert-list">
             {pausedBranches > 0 ? (
               <div className="operations-director-alert"><i className="ti-control-pause" /><div><strong>Chi nhánh tạm ngưng</strong>{pausedBranches} chi nhánh đang không hoạt động.</div></div>
@@ -123,7 +127,7 @@ export function OperationsDirectorDashboardPage() {
       </div>
 
       <div className="sm-grid sm-grid--two">
-        <OperationsDirectorSection title="Top 5 bestseller toàn hệ thống" description="Tỷ trọng đóng góp doanh thu theo món.">
+        <OperationsDirectorSection title="Top 5 bestseller toàn hệ thống">
           {bestSellers.slice(0, 5).map((item, index) => (
             <div className="sm-chart-row" key={item.productId}>
               <strong>#{index + 1} {item.productName}</strong>
@@ -135,7 +139,7 @@ export function OperationsDirectorDashboardPage() {
           ))}
         </OperationsDirectorSection>
 
-        <OperationsDirectorSection title="KPI vận hành" description="Đánh giá mục tiêu chiến lược theo bộ chỉ số nội bộ.">
+        <OperationsDirectorSection title="KPI vận hành">
           <div className="sm-grid">
             {operationKpis.map((kpi) => (
               <div className="sm-list-item operations-director-kpi-card" key={kpi.id}>

@@ -13,6 +13,14 @@ namespace VNL_FastFood.Server.Models
         [StringLength(200)]
         public string Title { get; set; } = string.Empty;
 
+        [Required]
+        [StringLength(50)]
+        public string Code { get; set; } = string.Empty;
+
+        [Required]
+        [StringLength(20)]
+        public string ApplicableChannel { get; set; } = "all"; // "all" | "pos" | "delivery"
+
         [StringLength(500)]
         public string Description { get; set; } = string.Empty;
 

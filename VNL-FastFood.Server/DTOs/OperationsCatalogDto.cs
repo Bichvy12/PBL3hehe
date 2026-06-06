@@ -74,6 +74,7 @@ namespace VNL_FastFood.Server.DTOs
         public string Description { get; set; } = string.Empty;
         public decimal ComboPrice { get; set; }
         public string Status { get; set; } = string.Empty;
+        public string ImagePath { get; set; } = string.Empty;
         public List<int> MasterMenuItemIDs { get; set; } = new();
         public DateTime UpdatedAt { get; set; }
     }
@@ -84,6 +85,7 @@ namespace VNL_FastFood.Server.DTOs
         public string Description { get; set; } = string.Empty;
         public decimal ComboPrice { get; set; }
         public string Status { get; set; } = "draft";
+        public string? ImagePath { get; set; }
         public List<int> MasterMenuItemIDs { get; set; } = new();
     }
 
@@ -93,6 +95,7 @@ namespace VNL_FastFood.Server.DTOs
         public string? Description { get; set; }
         public decimal? ComboPrice { get; set; }
         public string? Status { get; set; }
+        public string? ImagePath { get; set; }
         public List<int>? MasterMenuItemIDs { get; set; }
     }
 

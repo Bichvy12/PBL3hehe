@@ -27,14 +27,14 @@ namespace VNL_FastFood.Server.Controllers
         {
             _context.Dishes.Add(req);
             await _context.SaveChangesAsync();
-            return Ok(new { ok = true, message = "Th?m m?n an th?nh c?ng!", data = req });
+            return Ok(new { ok = true, message = "Thêm món ăn thành công!", data = req });
         }
 
         [HttpPut("menu/{id}")]
         public async Task<IActionResult> UpdateMenuItem(int id, [FromBody] Dish req)
         {
             var dish = await _context.Dishes.FindAsync(id);
-            if (dish == null) return NotFound(new { ok = false, message = "Kh?ng t?m th?y m?n an!" });
+            if (dish == null) return NotFound(new { ok = false, message = "Không tìm thấy món ăn!" });
 
             dish.DishName = req.DishName;
             dish.Price = req.Price;
@@ -44,18 +44,18 @@ namespace VNL_FastFood.Server.Controllers
             dish.CategoryID = req.CategoryID;
 
             await _context.SaveChangesAsync();
-            return Ok(new { ok = true, message = "C?p nh?t m?n an th?nh c?ng!" });
+            return Ok(new { ok = true, message = "Cập nhật món ăn thành công!" });
         }
 
         [HttpDelete("menu/{id}")]
         public async Task<IActionResult> DeleteMenuItem(int id)
         {
             var dish = await _context.Dishes.FindAsync(id);
-            if (dish == null) return NotFound(new { ok = false, message = "Kh?ng t?m th?y m?n an!" });
+            if (dish == null) return NotFound(new { ok = false, message = "Không tìm thấy món ăn!" });
 
             _context.Dishes.Remove(dish);
             await _context.SaveChangesAsync();
-            return Ok(new { ok = true, message = "?? x?a m?n an kh?i h? th?ng!" });
+            return Ok(new { ok = true, message = "Đã xóa món ăn khỏi hệ thống!" });
         }
 
         // ========================================================
@@ -73,11 +73,11 @@ namespace VNL_FastFood.Server.Controllers
         {
             // Ki?m tra tr?ng m? chi nh?nh
             if (await _context.Stores.AnyAsync(s => s.StoreID == req.StoreID))
-                return BadRequest(new { ok = false, message = "M? chi nh?nh d? t?n t?i!" });
+                return BadRequest(new { ok = false, message = "Mã chi nhánh đã tồn tại!" });
 
             _context.Stores.Add(req);
             await _context.SaveChangesAsync();
-            return Ok(new { ok = true, message = "Th?m chi nh?nh m?i th?nh c?ng!" });
+            return Ok(new { ok = true, message = "Thêm chi nhánh mới thành công!" });
         }
     }
 }

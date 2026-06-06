@@ -6,15 +6,6 @@ import type { StoreManagerRole } from '../../store-manager/types';
 import { useStaffAuthStore } from '../store/staffAuthStore';
 import './staff-login-page.css';
 
-const roleDefaults: Record<StoreManagerRole, string> = {
-  STAFF: 'khang.cashier',
-  CASHIER: 'khang.cashier',
-  STORE_MANAGER: 'manager.haichau',
-  STORE_ADMIN: 'manager.haichau',
-  MANAGER: 'operations.director',
-  OPERATIONS_DIRECTOR: 'operations.director',
-};
-
 type ForgotPasswordRole = Extract<StoreManagerRole, 'STAFF' | 'STORE_MANAGER'>;
 
 function toForgotPasswordRole(currentRole: StoreManagerRole): ForgotPasswordRole {
@@ -30,19 +21,19 @@ export function StaffLoginPage() {
   const signInStaff = useStaffAuthStore((state) => state.signInStaff);
   const requestPasswordReset = useStaffAuthStore((state) => state.requestPasswordReset);
 
-  const [identity, setIdentity] = useState('manager.haichau');
-  const [password, setPassword] = useState('123456');
+  const [identity, setIdentity] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [role, setRole] = useState<StoreManagerRole>('STORE_MANAGER');
   const [loginError, setLoginError] = useState('');
   const [forgotOpen, setForgotOpen] = useState(false);
-  const [forgotIdentity, setForgotIdentity] = useState('manager.haichau');
+  const [forgotIdentity, setForgotIdentity] = useState('');
   const [forgotRole, setForgotRole] = useState<ForgotPasswordRole>('STORE_MANAGER');
   const [forgotMessage, setForgotMessage] = useState('');
   const [forgotStatus, setForgotStatus] = useState<'idle' | 'success' | 'error'>('idle');
 
   const handleRoleChange = (nextRole: StoreManagerRole) => {
     setRole(nextRole);
-    setIdentity(roleDefaults[nextRole] ?? '');
     setLoginError('');
   };
 
@@ -55,9 +46,7 @@ export function StaffLoginPage() {
         : role === 'STORE_MANAGER' || role === 'STORE_ADMIN';
 
     setForgotIdentity(
-      canUseCurrentIdentity
-        ? identity || roleDefaults[nextForgotRole] || ''
-        : roleDefaults[nextForgotRole] || '',
+      canUseCurrentIdentity ? identity : '',
     );
 
     setForgotRole(nextForgotRole);
@@ -136,12 +125,7 @@ export function StaffLoginPage() {
               <p className="staff-login-page__visual-copy">
                 Hệ thống quản lý vận hành dành cho Nhân viên POS, Quản lý chi nhánh và Giám đốc vận hành của VNL FastFood.
               </p>
-              <div className="staff-login-page__demo-box">
-                <strong>Tài khoản demo</strong>
-                <span>POS: khang.cashier / 123456</span>
-                <span>Quản lý: manager.haichau / 123456</span>
-                <span>Giám đốc: operations.director / 123456</span>
-              </div>
+
               <div className="staff-login-page__visual-dots">
                 <span />
                 <span />
@@ -185,7 +169,7 @@ export function StaffLoginPage() {
                     <input
                       id="staff-password"
                       className="staff-login-page__input"
-                      type="password"
+                      type={showPassword ? 'text' : 'password'}
                       placeholder="Nhập mật khẩu"
                       value={password}
                       onChange={(event) => {
@@ -193,7 +177,14 @@ export function StaffLoginPage() {
                         setLoginError('');
                       }}
                     />
-                    <span className="staff-login-page__input-icon">👁️</span>
+                    <button
+                      type="button"
+                      className="staff-login-page__input-icon-btn"
+                      onClick={() => setShowPassword(!showPassword)}
+                      title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                    >
+                      {showPassword ? '👁️' : '🙈'}
+                    </button>
                   </div>
                 </div>
 
@@ -256,7 +247,9 @@ export function StaffLoginPage() {
             </div>
 
             <p className="staff-login-reset-modal__text">
-              Nhân viên POS sẽ gửi thông báo về đúng quản lý chi nhánh. Quản lý chi nhánh sẽ gửi thông báo về giám đốc vận hành để cấp lại mật khẩu.
+              {forgotRole === 'STAFF' 
+                ? 'Nhân viên POS sẽ gửi yêu cầu cấp lại mật khẩu trực tiếp đến Quản lý chi nhánh của mình.'
+                : 'Quản lý chi nhánh sẽ gửi yêu cầu cấp lại mật khẩu đến Giám đốc vận hành.'}
             </p>
 
             <label className="staff-login-page__field">
@@ -282,7 +275,7 @@ export function StaffLoginPage() {
                   const nextRole = event.target.value as ForgotPasswordRole;
 
                   setForgotRole(nextRole);
-                  setForgotIdentity(roleDefaults[nextRole] || '');
+                  setForgotIdentity('');
                   setForgotMessage('');
                   setForgotStatus('idle');
                 }}

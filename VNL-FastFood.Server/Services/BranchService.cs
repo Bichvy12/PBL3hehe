@@ -25,7 +25,7 @@ namespace VNL_FastFood.Server.Services
             {
                 // Đếm doanh thu và đơn hàng hôm nay (nối qua StoreID nếu có)
                 var todayOrders = await _context.Orders
-                    .Where(o => o.Status == "completed" && o.CreatedAt.Date == today)
+                    .Where(o => o.Status == "completed" && o.CreatedAt.Date == today && o.StoreID == b.BranchID)
                     .ToListAsync();
 
                 var staffCount = await _context.Users

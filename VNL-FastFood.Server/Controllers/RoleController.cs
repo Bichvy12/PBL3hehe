@@ -23,15 +23,15 @@ namespace VNL_FastFood.Server.Controllers
         public async Task<IActionResult> Create([FromBody] RoleRequest req)
         {
             if (string.IsNullOrWhiteSpace(req.RoleName))
-                return BadRequest(new { Message = "T?n ch?c v? kh?ng du?c d? tr?ng." });
+                return BadRequest(new { Message = "Tên chức vụ không được để trống." });
 
             if (await _context.Roles.AnyAsync(r => r.RoleName.ToLower() == req.RoleName.Trim().ToLower()))
-                return BadRequest(new { Message = $"Ch?c v? '{req.RoleName}' d? t?n t?i." });
+                return BadRequest(new { Message = $"Chức vụ '{req.RoleName}' đã tồn tại." });
 
             var role = new Role { RoleName = req.RoleName.Trim() };
             _context.Roles.Add(role);
             await _context.SaveChangesAsync();
-            return Ok(new { Message = $"?? th?m ch?c v? '{role.RoleName}'.", Data = role });
+            return Ok(new { Message = $"Đã thêm chức vụ '{role.RoleName}'.", Data = role });
         }
 
         [HttpDelete("{id}")]
@@ -39,14 +39,14 @@ namespace VNL_FastFood.Server.Controllers
         {
             var role = await _context.Roles.FindAsync(id);
             if (role == null)
-                return NotFound(new { Message = "Kh?ng t?m th?y ch?c v?." });
+                return NotFound(new { Message = "Không tìm thấy chức vụ." });
 
             if (await _context.Users.AnyAsync(u => u.RoleID == id))
-                return BadRequest(new { Message = "Kh?ng th? x?a ? dang c? nh?n vi?n thu?c ch?c v? n?y." });
+                return BadRequest(new { Message = "Không thể xóa vì đang có nhân viên thuộc chức vụ này." });
 
             _context.Roles.Remove(role);
             await _context.SaveChangesAsync();
-            return Ok(new { Message = $"?? x?a ch?c v? '{role.RoleName}'." });
+            return Ok(new { Message = $"Đã xóa chức vụ '{role.RoleName}'." });
         }
     }
 

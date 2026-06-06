@@ -242,8 +242,8 @@ interface StoreManagerState {
   dispatchTransfer: (id: string) => Promise<boolean>;
   receiveTransfer: (id: string) => Promise<boolean>;
 
-  /* feedback (local) */
-  updateFeedbackStatus: (feedbackId: string, status: CustomerFeedback['status']) => void;
+  /* feedback */
+  updateFeedbackStatus: (feedbackId: string, status: CustomerFeedback['status']) => Promise<boolean>;
 
   /* fetch */
   fetchEmployees: (branchId?: string) => Promise<void>;
@@ -254,6 +254,7 @@ interface StoreManagerState {
   fetchTransferRequests: () => Promise<void>;
   fetchAnalytics: (from: string, to: string) => Promise<void>;
   fetchCustomers: () => Promise<void>;
+  fetchFeedbacks: () => Promise<void>;
   hydrateFromApi: () => Promise<void>;
 }
 
@@ -294,7 +295,7 @@ export const useStoreManagerStore = create<StoreManagerState>((set, get) => ({
   importRequests: [],
   transferRequests: [],
   customers: [],
-  feedbacks: feedbackMock,
+  feedbacks: [],
 
   loading: {
     employees: false,
@@ -436,6 +437,24 @@ export const useStoreManagerStore = create<StoreManagerState>((set, get) => ({
     }
   },
 
+  fetchFeedbacks: async () => {
+    try {
+      const { data } = await storeManagerApi.getFeedbacks();
+      const arr = parseResultArray(data);
+      set({ feedbacks: arr.map((f: any) => ({
+        id: String(f.customerFeedbackID ?? f.id ?? ''),
+        branchId: f.branchID ?? f.branchId ?? '',
+        customerName: f.customerName ?? '',
+        rating: Number(f.rating ?? 5) as CustomerFeedback['rating'],
+        content: f.content ?? '',
+        status: (f.status ?? 'new') as CustomerFeedback['status'],
+        createdAt: f.createdAt ?? '',
+      })) });
+    } catch (err) {
+      console.warn('[StoreManager] fetchFeedbacks error', err);
+    }
+  },
+
   hydrateFromApi: async () => {
     const s = getStaffSession();
     if (s && !get().selectedBranchId) {
@@ -460,6 +479,7 @@ export const useStoreManagerStore = create<StoreManagerState>((set, get) => ({
       store.fetchTransferRequests(),
       store.fetchAnalytics(fromStr, toStr),
       store.fetchCustomers(),
+      store.fetchFeedbacks(),
     ]);
   },
 
@@ -493,16 +513,22 @@ export const useStoreManagerStore = create<StoreManagerState>((set, get) => ({
   updateEmployee: async (employeeId, payload) => {
     try {
       if (!employeeId) return false;
+      const existing = get().employees.find((e) => e.id === employeeId);
+      if (!existing) return false;
+
       const body: Record<string, unknown> = {
-        fullName: payload.fullName || '',
-        birthDate: payload.dateOfBirth || new Date().toISOString().slice(0, 10),
-        address: payload.address || '',
-        roleID: roleNameToId(payload.role || 'Thu ngân'),
+        fullName: payload.fullName !== undefined ? payload.fullName : existing.fullName,
+        birthDate: payload.dateOfBirth !== undefined ? payload.dateOfBirth : existing.dateOfBirth,
+        address: payload.address !== undefined ? payload.address : existing.address,
+        roleID: roleNameToId(payload.role || existing.role),
         storeID: getBranchId(),
-        citizenID: payload.citizenId || '',
-        gender: payload.gender || 'Khác',
-        email: payload.email || '',
+        citizenID: payload.citizenId !== undefined ? payload.citizenId : existing.citizenId,
+        gender: payload.gender !== undefined ? payload.gender : existing.gender,
+        email: payload.email !== undefined ? payload.email : existing.email,
       };
+      if (payload.password) {
+        body.password = payload.password;
+      }
 
       const res = await storeManagerApi.updateEmployee(employeeId, body);
       if (res.data?.ok !== false) {
@@ -718,12 +744,27 @@ export const useStoreManagerStore = create<StoreManagerState>((set, get) => ({
     return false;
   },
 
-  /* ── feedback (local only — no backend API) ─────────────── */
+  /* ── feedback ───────────────────────────────────────────── */
 
-  updateFeedbackStatus: (feedbackId, status) =>
+  updateFeedbackStatus: async (feedbackId, status) => {
+    try {
+      const numId = Number(feedbackId);
+      if (!isNaN(numId)) {
+        const res = await storeManagerApi.updateFeedbackStatus(numId, status);
+        if (res.data?.ok !== false) {
+          await get().fetchFeedbacks();
+          return true;
+        }
+      }
+    } catch (err) {
+      console.warn('[StoreManager] updateFeedbackStatus error', err);
+    }
+    // local fallback
     set((s) => ({
       feedbacks: s.feedbacks.map((fb) => (fb.id === feedbackId ? { ...fb, status } : fb)),
-    })),
+    }));
+    return false;
+  },
 }));
 
 /* ── exported helpers (backward compat) ───────────────────── */

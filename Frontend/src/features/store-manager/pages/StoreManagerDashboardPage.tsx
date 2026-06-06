@@ -20,6 +20,7 @@ export function StoreManagerDashboardPage() {
   const loading = useStoreManagerStore((state) => state.loading);
   const passwordResetRequests = useStaffAuthStore((state) => state.passwordResetRequests);
   const resolvePasswordResetRequest = useStaffAuthStore((state) => state.resolvePasswordResetRequest);
+  const accounts = useStaffAuthStore((state) => state.accounts);
 
   const today = new Date().toISOString().slice(0, 10);
   const todayOrders = orders.filter((order) => order.orderDate === today);
@@ -29,17 +30,29 @@ export function StoreManagerDashboardPage() {
   const newFeedbackCount = feedbacks.filter((feedback) => feedback.status === 'new').length;
   const topDishes = [...dishStats].filter((item) => item.period === 'day').sort((a, b) => b.revenue - a.revenue).slice(0, 5);
   const urgentInventory = inventory.filter((item) => item.status !== 'safe');
-  const pendingPasswordRequests = passwordResetRequests.filter((request) => (
-    request.status === 'pending'
-    && request.targetRole === 'STORE_MANAGER'
-    && request.targetAccountId === session?.accountId
-    && request.branchId === session?.branchId
-  ));
+  const pendingPasswordRequests = passwordResetRequests.filter((request) => {
+    const targetAccount = accounts.find((a) => a.id === request.targetAccountId);
+    const isTargetMe = request.targetAccountId === session?.accountId 
+      || (targetAccount && targetAccount.username === session?.username);
+    return (
+      request.status === 'pending'
+      && request.targetRole === 'STORE_MANAGER'
+      && isTargetMe
+    );
+  });
 
   const handleResolvePasswordRequest = async (requestId: string, username: string) => {
-    const result = resolvePasswordResetRequest(requestId, session?.fullName ?? 'Quản lý chi nhánh');
+    const employee = employees.find((item) => item.username === username);
+    let customPassword: string | undefined = undefined;
+    if (employee && employee.dateOfBirth) {
+      const dateOnly = employee.dateOfBirth.split('T')[0];
+      const parts = dateOnly.split('-'); // YYYY-MM-DD
+      if (parts.length === 3) {
+        customPassword = `${parts[2]}${parts[1]}${parts[0]}`;
+      }
+    }
+    const result = resolvePasswordResetRequest(requestId, session?.fullName ?? 'Quản lý chi nhánh', customPassword);
     if (result.ok && result.temporaryPassword) {
-      const employee = employees.find((item) => item.username === username);
       if (employee) {
         await updateEmployee(employee.id, { password: result.temporaryPassword, status: 'active' });
       }
@@ -55,7 +68,6 @@ export function StoreManagerDashboardPage() {
       <StoreManagerPageHeading
         eyebrow="Store manager workspace"
         title={`Tổng quan ${session?.branchName ?? branch.name}`}
-        description="Theo dõi nhanh vận hành trong ngày, đơn hàng, menu khả dụng, tồn kho, phản hồi khách hàng và thông báo quên mật khẩu của nhân viên thuộc đúng chi nhánh."
       />
 
       <div className="sm-grid sm-grid--stats">

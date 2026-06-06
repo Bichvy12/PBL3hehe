@@ -218,6 +218,11 @@ namespace VNL_FastFood.Server.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<string>("ImagePath")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -357,6 +362,44 @@ namespace VNL_FastFood.Server.Migrations
                     b.HasIndex("CustomerID");
 
                     b.ToTable("CustomerAddresses");
+                });
+
+            modelBuilder.Entity("VNL_FastFood.Server.Models.CustomerFeedback", b =>
+                {
+                    b.Property<int>("CustomerFeedbackID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("CustomerFeedbackID"));
+
+                    b.Property<string>("BranchID")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CustomerName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("Rating")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("CustomerFeedbackID");
+
+                    b.ToTable("CustomerFeedbacks");
                 });
 
             modelBuilder.Entity("VNL_FastFood.Server.Models.Dish", b =>
@@ -828,6 +871,18 @@ namespace VNL_FastFood.Server.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("PromotionID"));
 
+                    b.Property<string>("ApplicableChannel")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("all");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -859,6 +914,9 @@ namespace VNL_FastFood.Server.Migrations
                         .HasColumnType("nvarchar(200)");
 
                     b.HasKey("PromotionID");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
 
                     b.ToTable("Promotions");
                 });
