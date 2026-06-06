@@ -4,7 +4,12 @@
    ============================================================ */
 import { create } from 'zustand';
 import { storeManagerApi } from '../api/storeManagerApi';
-import { branchCustomersMock, feedbackMock, managedBranch } from '../data/storeManagerMockData';
+const managedBranch = {
+  id: 'branch-hai-chau',
+  name: 'VNL FastFood - Hải Châu',
+  address: '12 Nguyễn Văn Linh, Hải Châu, Đà Nẵng',
+  hotline: '0236 3888 999',
+};
 import { getStaffSession } from '../session';
 import type {
   ApiBranchMenuItem,
@@ -782,12 +787,5 @@ export function getBranchMenuState(menuStates: BranchMenuItemState[], productId:
 }
 
 export function getStoreManagerProducts() {
-  // Legacy: returns POS products. After Phase 4, prefer branchMenuItems from store.
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { posProducts } = require('../../pos/data/posMockData');
-    return posProducts;
-  } catch {
-    return [];
-  }
+  return [];
 }

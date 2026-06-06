@@ -17,6 +17,7 @@ export function DeliveryGuestOrderPage() {
   const [message, setMessage] = useState('');
 
   const trackOrder = useDeliveryStore((state) => state.trackOrder);
+  const currentCustomerId = useDeliveryStore((state) => state.currentCustomerId);
 
   const handleLookup = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -47,9 +48,6 @@ export function DeliveryGuestOrderPage() {
           <div>
             <p className="delivery-page-shell__eyebrow">Guest Order</p>
             <h1>Support for guest orders</h1>
-            <p className="delivery-placeholder-page__description">
-              Trang này dành cho khách chưa đăng nhập nhưng vẫn cần tra cứu hoặc kiểm tra trạng thái đơn. Vì business rule hiện tại yêu cầu đăng nhập mới checkout, page này tập trung vào support và lookup.
-            </p>
           </div>
         </div>
 
@@ -74,13 +72,15 @@ export function DeliveryGuestOrderPage() {
           <section className="delivery-summary-card">
             <p className="delivery-summary-card__label">Need to place a new order?</p>
             <h3>Start the proper flow</h3>
-            <p>
-              Muốn đặt món mới thì flow chuẩn vẫn là: <strong>Sign in → chọn địa chỉ → chọn món → checkout</strong>.
-              Mi có thể mở sign in modal ngay hoặc tạo account mới trước.
-            </p>
             <div className="delivery-support-actions">
-              <button type="button" className="delivery-primary-button" onClick={() => openSignInModal('/delivery/home')}>Sign In</button>
-              <Link className="delivery-secondary-button" to="/delivery/register">Create Account</Link>
+              {!currentCustomerId ? (
+                <>
+                  <button type="button" className="delivery-primary-button" onClick={() => openSignInModal('/delivery/home')}>Sign In</button>
+                  <Link className="delivery-secondary-button" to="/delivery/register">Create Account</Link>
+                </>
+              ) : (
+                <Link className="delivery-primary-button" to="/delivery/order/menu">Order Menu</Link>
+              )}
               <Link className="delivery-secondary-button" to="/delivery/menu">Public Menu</Link>
             </div>
           </section>

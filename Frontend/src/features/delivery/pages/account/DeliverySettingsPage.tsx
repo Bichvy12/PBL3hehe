@@ -26,7 +26,7 @@ export function DeliverySettingsPage() {
     const nextErrors: Record<string, string> = {};
     if (!form.firstName.trim()) nextErrors.firstName = 'First name is required.';
     if (!form.lastName.trim()) nextErrors.lastName = 'Last name is required.';
-    if (form.contactNumber.replace(/\D/g, '').length < 9) nextErrors.contactNumber = 'Phone number chưa hợp lệ.';
+    if (form.contactNumber.replace(/\D/g, '').length !== 10) nextErrors.contactNumber = 'Số điện thoại phải có đúng 10 số.';
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 

@@ -288,17 +288,6 @@ namespace VNL_FastFood.Server.Data
                 }
             }
 
-            // 11. Ensure Customer Feedbacks
-            if (!context.CustomerFeedbacks.Any())
-            {
-                context.CustomerFeedbacks.AddRange(new[]
-                {
-                    new CustomerFeedback { BranchID = "S001", CustomerName = "Hoàng Anh", Rating = 5, Content = "Combo gà rán còn nóng, chuẩn bị nhanh.", Status = "new", CreatedAt = DateTime.Parse("2026-04-26T10:30:00") },
-                    new CustomerFeedback { BranchID = "S001", CustomerName = "Minh Tú", Rating = 3, Content = "Đơn giao hơi chậm vào giờ trưa.", Status = "processing", CreatedAt = DateTime.Parse("2026-04-26T12:10:00") },
-                    new CustomerFeedback { BranchID = "S001", CustomerName = "Gia Hân", Rating = 4, Content = "Đồ uống ngon, bánh táo nên đóng gói kỹ hơn.", Status = "resolved", CreatedAt = DateTime.Parse("2026-04-24T13:12:00") },
-                });
-                context.SaveChanges();
-            }
 
             // 12. Ensure Promotions
             if (!context.Promotions.Any())
@@ -346,6 +335,60 @@ namespace VNL_FastFood.Server.Data
                     }
                 });
                 context.SaveChanges();
+            }
+
+            // 13. Ensure Bích Vy Bùi Thị's feedback exists (restoring if deleted)
+            if (!context.CustomerFeedbacks.Any(fb => fb.CustomerName == "Bích Vy Bùi Thị"))
+            {
+                var bvFeedback = new CustomerFeedback
+                {
+                    BranchID = "S001",
+                    CustomerName = "Bích Vy Bùi Thị",
+                    Rating = 5,
+                    Content = "Đồ ăn ngon, hợp ý giao hàng nhanh",
+                    Status = "new",
+                    CreatedAt = DateTime.Parse("2026-06-03T18:51:04.370")
+                };
+                context.CustomerFeedbacks.Add(bvFeedback);
+                context.SaveChanges();
+            }
+
+            // Clean up fake feedbacks (only keep reviews from customers with actual orders)
+            // And update/reseed IDs to be sequential starting from 1
+            var realFeedbacks = context.CustomerFeedbacks
+                .ToList()
+                .Where(fb => context.Orders.Any(o => o.CustomerName == fb.CustomerName))
+                .OrderBy(fb => fb.CreatedAt)
+                .ToList();
+
+            try
+            {
+                context.Database.ExecuteSqlRaw("DELETE FROM CustomerFeedbacks;");
+                context.Database.ExecuteSqlRaw("DBCC CHECKIDENT ('CustomerFeedbacks', RESEED, 0);");
+                context.SaveChanges();
+
+                if (realFeedbacks.Any())
+                {
+                    var sqlBuilder = new System.Text.StringBuilder();
+                    sqlBuilder.AppendLine("SET IDENTITY_INSERT CustomerFeedbacks ON;");
+                    int newId = 1;
+                    foreach (var fb in realFeedbacks)
+                    {
+                        sqlBuilder.AppendLine($"INSERT INTO CustomerFeedbacks (CustomerFeedbackID, BranchID, CustomerName, Rating, Content, Status, CreatedAt) " +
+                                             $"VALUES ({newId}, '{fb.BranchID}', N'{fb.CustomerName.Replace("'", "''")}', {fb.Rating}, N'{fb.Content.Replace("'", "''")}', '{fb.Status}', '{fb.CreatedAt:yyyy-MM-dd HH:mm:ss.fff}');");
+                        newId++;
+                    }
+                    sqlBuilder.AppendLine("SET IDENTITY_INSERT CustomerFeedbacks OFF;");
+                    
+                    context.Database.ExecuteSqlRaw(sqlBuilder.ToString());
+                    
+                    // Reseed to the last inserted ID
+                    context.Database.ExecuteSqlRaw($"DBCC CHECKIDENT ('CustomerFeedbacks', RESEED, {realFeedbacks.Count});");
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[DbSeeder] Error resetting CustomerFeedbacks IDs: {ex.Message}");
             }
         }
     }

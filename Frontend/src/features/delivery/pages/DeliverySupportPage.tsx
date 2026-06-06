@@ -34,9 +34,7 @@ export function DeliverySupportPage() {
           <div>
             <p className="delivery-page-shell__eyebrow">Support</p>
             <h1>Need help with your order?</h1>
-            <p className="delivery-placeholder-page__description">
-              Trang support public này gom lại các FAQ cốt lõi, kênh liên hệ và đường dẫn chính để khách không bị lạc flow.
-            </p>
+
           </div>
         </div>
 

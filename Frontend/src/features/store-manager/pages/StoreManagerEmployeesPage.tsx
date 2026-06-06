@@ -68,6 +68,18 @@ export function StoreManagerEmployeesPage() {
       return;
     }
 
+    const cleanPhone = form.phone.replace(/\D/g, '');
+    if (cleanPhone.length !== 10) {
+      window.alert('Số điện thoại phải chứa đúng 10 chữ số.');
+      return;
+    }
+
+    const cleanCccd = form.citizenId.replace(/\D/g, '');
+    if (cleanCccd.length !== 12) {
+      window.alert('Số CCCD phải chứa đúng 12 chữ số.');
+      return;
+    }
+
     setSubmitting(true);
     try {
       let success = false;

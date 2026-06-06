@@ -79,6 +79,9 @@ namespace VNL_FastFood.Server.Services
             if (await _context.Branches.AnyAsync(b => b.BranchID == req.BranchID))
                 return new ServiceResult { Success = false, Message = "Mã chi nhánh đã tồn tại!" };
 
+            if (string.IsNullOrEmpty(req.Phone) || req.Phone.Length != 10 || !req.Phone.All(char.IsDigit))
+                return new ServiceResult { Success = false, Message = "Số điện thoại phải chứa đúng 10 chữ số." };
+
             using var transaction = await _context.Database.BeginTransactionAsync();
             try
             {
@@ -133,6 +136,9 @@ namespace VNL_FastFood.Server.Services
             var branch = await _context.Branches.FindAsync(id);
             if (branch == null)
                 return new ServiceResult { Success = false, Message = "Không tìm thấy chi nhánh." };
+
+            if (req.Phone != null && (req.Phone.Length != 10 || !req.Phone.All(char.IsDigit)))
+                return new ServiceResult { Success = false, Message = "Số điện thoại phải chứa đúng 10 chữ số." };
 
             if (req.Code != null) branch.Code = req.Code;
             if (req.Name != null) branch.Name = req.Name;

@@ -22,13 +22,31 @@ export function StoreManagerDashboardPage() {
   const resolvePasswordResetRequest = useStaffAuthStore((state) => state.resolvePasswordResetRequest);
   const accounts = useStaffAuthStore((state) => state.accounts);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Date().toLocaleDateString('en-CA');
   const todayOrders = orders.filter((order) => order.orderDate === today);
   const todayRevenue = todayOrders.filter((order) => order.status === 'completed').reduce((sum, order) => sum + order.total, 0);
   const soldOutCount = menuStates.filter((item) => item.stockStatus === 'sold-out' || !item.enabled).length;
   const pendingImportCount = importRequests.filter((request) => request.status === 'pending').length;
   const newFeedbackCount = feedbacks.filter((feedback) => feedback.status === 'new').length;
-  const topDishes = [...dishStats].filter((item) => item.period === 'day').sort((a, b) => b.revenue - a.revenue).slice(0, 5);
+
+  const todayCompletedOrders = todayOrders.filter((order) => order.status === 'completed');
+  const dishSalesMap: Record<string, { dishName: string; quantitySold: number; revenue: number }> = {};
+  todayCompletedOrders.forEach((order) => {
+    order.items.forEach((item) => {
+      if (!dishSalesMap[item.name]) {
+        dishSalesMap[item.name] = {
+          dishName: item.name,
+          quantitySold: 0,
+          revenue: 0,
+        };
+      }
+      dishSalesMap[item.name].quantitySold += item.quantity;
+      dishSalesMap[item.name].revenue += item.quantity * item.price;
+    });
+  });
+  const topDishes = Object.values(dishSalesMap)
+    .sort((a, b) => b.revenue - a.revenue)
+    .slice(0, 5);
   const urgentInventory = inventory.filter((item) => item.status !== 'safe');
   const pendingPasswordRequests = passwordResetRequests.filter((request) => {
     const targetAccount = accounts.find((a) => a.id === request.targetAccountId);
@@ -181,12 +199,14 @@ export function StoreManagerDashboardPage() {
         </div>
         {loading.analytics ? (
           <p className="sm-muted" style={{ padding: 16 }}>Đang tải...</p>
+        ) : topDishes.length === 0 ? (
+          <p className="sm-muted" style={{ padding: 16 }}>Hôm nay chi nhánh chưa bán được đơn hàng nào để tính món bán chạy.</p>
         ) : (
           <div className="sm-list">
             {topDishes.map((dish, index) => {
               const maxRevenue = topDishes[0]?.revenue || 1;
               return (
-                <div className="sm-chart-row" key={dish.productId}>
+                <div className="sm-chart-row" key={dish.dishName}>
                   <strong>#{index + 1} {dish.dishName}</strong>
                   <div className="sm-progress-bar"><div className="sm-progress-bar__fill" style={{ width: `${Math.max(8, Math.round((dish.revenue / maxRevenue) * 100))}%` }} /></div>
                   <div><strong>{dish.quantitySold}</strong> món<br /><span className="sm-muted">{formatVnd(dish.revenue)}</span></div>

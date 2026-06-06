@@ -90,6 +90,9 @@ namespace VNL_FastFood.Server.Controllers
         [HttpPost("customer-register")]
         public async Task<IActionResult> CustomerRegister([FromBody] CustomerRegRequest req)
         {
+            if (string.IsNullOrEmpty(req.Phone) || req.Phone.Length != 10 || !req.Phone.All(char.IsDigit))
+                return BadRequest(new { ok = false, message = "Số điện thoại phải chứa đúng 10 chữ số." });
+
             if (await _context.Customers.AnyAsync(c => c.Phone == req.Phone || c.Email == req.Email))
                 return BadRequest(new { ok = false, message = "Số điện thoại hoặc Email đã tồn tại!" });
 

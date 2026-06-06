@@ -80,6 +80,12 @@ export function OperationsDirectorBranchesPage() {
       return;
     }
 
+    const cleanPhone = form.phone.replace(/\D/g, '');
+    if (cleanPhone.length !== 10) {
+      window.alert('Số điện thoại phải chứa đúng 10 chữ số.');
+      return;
+    }
+
     const manager = managers.find((item) => item.id === form.managerId);
     const payload = {
       code: form.code.trim(),

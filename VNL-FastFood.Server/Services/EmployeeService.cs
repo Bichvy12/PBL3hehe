@@ -54,7 +54,7 @@ namespace VNL_FastFood.Server.Services
         public List<EmployeeDto> GetEmployeesByStore(string storeId)
         {
             return _context.Users
-                .Where(u => u.StoreID == storeId)
+                .Where(u => u.StoreID == storeId && u.RoleID != 5)
                 .Join(_context.Roles,
                       u => u.RoleID,
                       r => r.RoleID,
@@ -89,6 +89,12 @@ namespace VNL_FastFood.Server.Services
 
         public ServiceResult AddEmployeeWithAccount(CreateEmployeeRequest req)
         {
+            if (string.IsNullOrEmpty(req.PhoneNumber) || req.PhoneNumber.Length != 10 || !req.PhoneNumber.All(char.IsDigit))
+                return new ServiceResult { Success = false, Message = "Số điện thoại phải chứa đúng 10 chữ số." };
+
+            if (string.IsNullOrEmpty(req.CitizenID) || req.CitizenID.Length != 12 || !req.CitizenID.All(char.IsDigit))
+                return new ServiceResult { Success = false, Message = "Số CCCD phải chứa đúng 12 chữ số." };
+
             if (_context.Users.Any(u => u.PhoneNumber == req.PhoneNumber))
                 return new ServiceResult { Success = false, Message = $"Số điện thoại {req.PhoneNumber} đã tồn tại." };
 
@@ -185,6 +191,9 @@ namespace VNL_FastFood.Server.Services
             var user = _context.Users.FirstOrDefault(u => u.PhoneNumber == phoneNumber);
             if (user == null)
                 return new ServiceResult { Success = false, Message = "Không tìm thấy nhân viên." };
+
+            if (!string.IsNullOrEmpty(req.CitizenID) && (req.CitizenID.Length != 12 || !req.CitizenID.All(char.IsDigit)))
+                return new ServiceResult { Success = false, Message = "Số CCCD phải chứa đúng 12 chữ số." };
 
             if (req.RoleID != 0 && !_context.Roles.Any(r => r.RoleID == req.RoleID))
                 return new ServiceResult { Success = false, Message = "RoleID không hợp lệ." };

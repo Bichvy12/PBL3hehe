@@ -141,7 +141,7 @@ Xem `implementation_plan.md`. Thứ tự ưu tiên:
 3. ~~Giai đoạn 2 — POS end-to-end với SQL~~ *(đã nối API; cần test với DB + tài khoản staff)*  
 4. ~~Giai đoạn 3 — Operations Director nối API~~ *(chi nhánh, dashboard, master menu, supply; một phần mock còn lại cho supplier/BOM/combo/policy)*  
 5. ~~Giai đoạn 4 — Store Manager nối API~~ *(nhân viên, đơn hàng, kho, thực đơn chi nhánh, phân tích; mock còn lại cho khách hàng/feedback)*  
-6. Giai đoạn 5 — Delivery, Online orders  
+6. ~~Giai đoạn 5 — Delivery, Online orders~~  
 7. Giai đoạn 6 — Test & triển khai  
 
 ## Bảo mật (Giai đoạn 1)

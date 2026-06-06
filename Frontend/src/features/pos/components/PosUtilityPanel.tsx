@@ -70,6 +70,11 @@ export function PosUtilityPanel({ activeAction, order, onOrderUpdated }: PosUtil
       setSearchMessage('Hãy nhập số điện thoại khách hàng trước.');
       return;
     }
+    const cleanPhone = normalizedPhone.replace(/\D/g, '');
+    if (cleanPhone.length !== 10) {
+      setSearchMessage('Số điện thoại phải chứa đúng 10 chữ số.');
+      return;
+    }
     setIsLoading(true);
     const customer = await customerApi.findByPhone(normalizedPhone);
     setIsLoading(false);
@@ -94,6 +99,11 @@ export function PosUtilityPanel({ activeAction, order, onOrderUpdated }: PosUtil
   const handleRegisterCustomer = async () => {
     if (!registerName.trim() || !registerPhone.trim()) {
       setSearchMessage('Vui lòng nhập đủ tên và số điện thoại.');
+      return;
+    }
+    const cleanPhone = registerPhone.replace(/\D/g, '');
+    if (cleanPhone.length !== 10) {
+      setSearchMessage('Số điện thoại phải chứa đúng 10 chữ số.');
       return;
     }
     setIsLoading(true);

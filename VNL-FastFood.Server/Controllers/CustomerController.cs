@@ -43,8 +43,8 @@ namespace VNL_FastFood.Server.Controllers
         [HttpPost]
         public async Task<IActionResult> RegisterCustomer([FromBody] RegisterCustomerRequest req)
         {
-            if (string.IsNullOrEmpty(req.Phone))
-                return BadRequest(new { ok = false, message = "Số điện thoại là bắt buộc." });
+            if (string.IsNullOrEmpty(req.Phone) || req.Phone.Length != 10 || !req.Phone.All(char.IsDigit))
+                return BadRequest(new { ok = false, message = "Số điện thoại phải chứa đúng 10 chữ số." });
 
             var existing = await _context.Customers.FirstOrDefaultAsync(c => c.Phone == req.Phone);
             if (existing != null)

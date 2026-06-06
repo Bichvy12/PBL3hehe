@@ -50,6 +50,9 @@ namespace VNL_FastFood.Server.Controllers
             using var transaction = await _context.Database.BeginTransactionAsync();
             try
             {
+                if (string.IsNullOrEmpty(req.PhoneNumber) || req.PhoneNumber.Length != 10 || !req.PhoneNumber.All(char.IsDigit))
+                    return BadRequest(new { ok = false, message = "Số điện thoại phải chứa đúng 10 chữ số." });
+
                 if (await _context.Users.AnyAsync(u => u.PhoneNumber == req.PhoneNumber))
                     return BadRequest(new { ok = false, message = "So dien thoai nay da duoc su dung!" });
 

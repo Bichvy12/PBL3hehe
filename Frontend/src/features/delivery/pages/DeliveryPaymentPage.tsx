@@ -2,13 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { DeliveryOrderFlowStepper } from '../components/order/DeliveryOrderFlowStepper';
 import {
-  getAvailableCoupons,
   getDeliveryCartSummary,
   getDeliveryCurrentUser,
   getDeliverySelectedAddress,
   getDeliveryUserCards,
   useDeliveryStore,
 } from '../store/deliveryStore';
+import { deliveryApi } from '../api/deliveryApi';
 import axiosClient from '../../../api/axiosClient';
 
 /*
@@ -33,7 +33,25 @@ export function DeliveryPaymentPage() {
   const clearCart = useDeliveryStore((state) => state.clearCart);
   const savedCards = useDeliveryStore(getDeliveryUserCards);
 
-  const availableCoupons = useMemo(() => getAvailableCoupons(), []);
+  const [availableCoupons, setAvailableCoupons] = useState<any[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    const fetchCoupons = async () => {
+      try {
+        const res = await deliveryApi.getActivePromotions('delivery');
+        if (res.data && Array.isArray(res.data) && active) {
+          setAvailableCoupons(res.data);
+        }
+      } catch (err) {
+        console.error('Lỗi khi tải danh sách khuyến mại:', err);
+      }
+    };
+    fetchCoupons();
+    return () => {
+      active = false;
+    };
+  }, []);
   const [couponInput, setCouponInput] = useState(appliedCouponCode ?? '');
   const [couponMessage, setCouponMessage] = useState('');
 
@@ -213,7 +231,7 @@ export function DeliveryPaymentPage() {
                 <div className="delivery-coupon-tags">
                   {availableCoupons.map((coupon) => (
                     <button
-                      key={coupon.id}
+                      key={coupon.promotionID || coupon.id}
                       type="button"
                       className="delivery-coupon-tag"
                       onClick={() => setCouponInput(coupon.code)}

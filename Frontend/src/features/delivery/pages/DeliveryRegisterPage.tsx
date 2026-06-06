@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useDeliveryStore } from '../store/deliveryStore';
 import axiosClient from '../../../api/axiosClient';
@@ -30,6 +30,12 @@ export function DeliveryRegisterPage() {
   const navigate = useNavigate();
   const registerAccount = useDeliveryStore((state) => state.registerAccount);
   const currentUserId = useDeliveryStore((state) => state.currentCustomerId);
+
+  useEffect(() => {
+    if (currentUserId) {
+      navigate('/delivery/home');
+    }
+  }, [currentUserId, navigate]);
 
   const [form, setForm] = useState<RegisterFormState>({
     email: '',
@@ -75,7 +81,7 @@ export function DeliveryRegisterPage() {
 
     const normalizedPhone = form.contactNumber.replace(/\D/g, '');
     if (!normalizedPhone) nextErrors.contactNumber = 'Contact number là bắt buộc.';
-    else if (normalizedPhone.length < 9 || normalizedPhone.length > 11) nextErrors.contactNumber = 'Số điện thoại phải từ 9 đến 11 số.';
+    else if (normalizedPhone.length !== 10) nextErrors.contactNumber = 'Số điện thoại phải có đúng 10 số.';
 
     if (!form.acceptedTerms) nextErrors.acceptedTerms = 'Mi phải xác nhận đủ 16 tuổi và đồng ý điều khoản.';
 

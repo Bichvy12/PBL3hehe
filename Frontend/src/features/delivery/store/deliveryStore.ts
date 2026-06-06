@@ -7,16 +7,7 @@ import { deliveryApi } from '../api/deliveryApi';
 // ============================================================================
 // PART 1: DELIVERY STORE (WEBSITE KHÁCH HÀNG ĐẶT ONLINE)
 // ============================================================================
-import {
-  deliveryAccounts,
-  deliveryAddresses,
-  deliveryCoupons,
-  deliveryFavorites,
-  deliveryMenuItems,
-  deliveryOrders,
-  deliveryPaymentCards,
-  deliveryCategories,
-} from '../data';
+// Part 1 imports from mock data removed to use real API data only
 import type {
   DeliveryAddress,
   DeliveryCartItem,
@@ -143,10 +134,6 @@ export interface DeliveryStoreState {
   trackOrder: (orderCode: string, phone: string) => Promise<DeliveryOrder | null>;
 }
 
-function findAccountById(customerId: string | null) {
-  return deliveryAccounts.find((account) => account.id === customerId) ?? null;
-}
-
 function findMenuItem(menuItemId: string, menuItems: DeliveryMenuItem[]) {
   return menuItems.find((item) => item.id === menuItemId);
 }
@@ -179,7 +166,6 @@ function calculateCartSummary(cartItems: DeliveryCartItem[], appliedCoupon: any)
   return { subtotal, deliveryCharge, tax, discount, total };
 }
 
-
 function mapDbAddressToFrontend(dbAddr: any): DeliveryAddress {
   return {
     id: dbAddr.addressID?.toString() || dbAddr.id?.toString() || `addr-live-${Date.now()}`,
@@ -197,12 +183,6 @@ function mapDbAddressToFrontend(dbAddr: any): DeliveryAddress {
     isDefault: dbAddr.isDefault || false,
     estimatedDeliveryTime: dbAddr.city?.toLowerCase()?.includes('đà nẵng') ? '20 - 30 phút' : '30 - 40 phút'
   };
-}
-
-function hydrateDefaultAddress(customerId: string | null) {
-  const account = findAccountById(customerId);
-  if (!account?.defaultAddressId) return null;
-  return account.defaultAddressId;
 }
 
 function createOrderFromCart(state: Pick<DeliveryStoreState, 'cartItems' | 'selectedAddressId' | 'appliedCouponCode' | 'appliedCoupon' | 'currentCustomerId' | 'selectedPaymentMethod' | 'orders' | 'addresses' | 'deliveryInstructions'>) {
@@ -255,17 +235,17 @@ function createOrderFromCart(state: Pick<DeliveryStoreState, 'cartItems' | 'sele
 export const useDeliveryStore = create<DeliveryStoreState>()(
   persist(
     (set, get) => ({
-      accounts: deliveryAccounts,
-      addresses: deliveryAddresses,
-      favorites: deliveryFavorites,
-      orders: deliveryOrders,
-      savedCards: deliveryPaymentCards,
+      accounts: [],
+      addresses: [],
+      favorites: [],
+      orders: [],
+      savedCards: [],
       cartItems: [],
-      selectedCategory: 'promotions',
+      selectedCategory: 'all',
       currentCustomerId: null,
       selectedAddressId: null,
       selectedPaymentMethod: 'cash',
-      deliveryTimeLabel: 'ASAP',
+      deliveryTimeLabel: 'Chọn địa chỉ để tính ETA',
       appliedCouponCode: null,
       appliedCoupon: null,
       deliveryInstructions: '',
@@ -276,8 +256,8 @@ export const useDeliveryStore = create<DeliveryStoreState>()(
       selectedBranchId: null,
 
       // Initial fallbacks
-      menuItems: deliveryMenuItems,
-      categories: deliveryCategories,
+      menuItems: [],
+      categories: [],
 
       hydratePublicMenu: async () => {
         try {
@@ -413,16 +393,10 @@ export const useDeliveryStore = create<DeliveryStoreState>()(
           }
           set({ signInError: 'Email hoặc mật khẩu chưa đúng.' });
           return false;
-        } catch (error) {
-          const normalizedDigits = emailOrPhone.replace(/\D/g, '');
-          const account = get().accounts.find((item) => {
-            return (item.email.toLowerCase() === normalizedLogin || (item.contactNumber.replace(/\D/g, '') === normalizedDigits && normalizedDigits.length > 0)) && item.password === password;
-          });
-          if (!account) { set({ signInError: 'Email hoặc mật khẩu chưa đúng.' }); return false; }
-          const selectedAddressId = account.defaultAddressId ?? hydrateDefaultAddress(account.id);
-          const selectedAddress = get().addresses.find((address) => address.id === selectedAddressId) ?? null;
-          set({ currentCustomerId: account.id, selectedAddressId, deliveryTimeLabel: formatEtaFromAddress(selectedAddress), deliveryInstructions: '', signInModalOpen: false, signInError: '', reviewReady: false });
-          return true;
+        } catch (error: any) {
+          console.error("Login error:", error);
+          set({ signInError: error.response?.data?.message || 'Không thể kết nối đến máy chủ.' });
+          return false;
         }
       },
 
@@ -606,16 +580,11 @@ export const useDeliveryStore = create<DeliveryStoreState>()(
             }));
             return addedAddr;
           }
+          return null;
         } catch (error) {
-          console.warn("⚠️ API addAddress fail, running fallback:", error);
+          console.error("API addAddress failed:", error);
+          return null;
         }
-        
-        // Local Fallback
-        const newAddress: DeliveryAddress = {
-          id: `addr-live-${Date.now()}`, customerId, label: payload.label, city: payload.city, ward: payload.ward, street: payload.street, houseNumber: payload.houseNumber, buildingName: payload.buildingName, floorLevel: payload.floorLevel, roomOrCompany: payload.roomOrCompany, deliveryInstructions: payload.deliveryInstructions, isDefault: isFirstAddress, estimatedDeliveryTime: payload.city.toLowerCase().includes('đà nẵng') ? '20 - 30 phút' : '30 - 40 phút',
-        };
-        set((state) => ({ addresses: state.addresses.map((address) => isFirstAddress && address.customerId === customerId ? { ...address, isDefault: false } : address).concat(newAddress), selectedAddressId: isFirstAddress ? newAddress.id : state.selectedAddressId, deliveryTimeLabel: isFirstAddress ? formatEtaFromAddress(newAddress) : state.deliveryTimeLabel, reviewReady: false, accounts: state.accounts.map((account) => account.id === customerId && isFirstAddress ? { ...account, defaultAddressId: newAddress.id } : account) }));
-        return newAddress;
       },
 
       updateAddress: async (addressId, payload) => {
@@ -646,15 +615,11 @@ export const useDeliveryStore = create<DeliveryStoreState>()(
               return updatedAddr;
             }
           }
+          return null;
         } catch (error) {
-          console.warn("⚠️ API updateAddress fail, running fallback:", error);
+          console.error("API updateAddress failed:", error);
+          return null;
         }
-
-        // Local Fallback
-        const targetAddress = get().addresses.find((address) => address.id === addressId); if (!targetAddress) return null;
-        const updatedAddress: DeliveryAddress = { ...targetAddress, label: payload.label, city: payload.city, ward: payload.ward, street: payload.street, houseNumber: payload.houseNumber, buildingName: payload.buildingName, floorLevel: payload.floorLevel, roomOrCompany: payload.roomOrCompany, deliveryInstructions: payload.deliveryInstructions, estimatedDeliveryTime: payload.city.toLowerCase().includes('đà nẵng') ? '20 - 30 phút' : '30 - 40 phút' };
-        set((state) => ({ addresses: state.addresses.map((address) => (address.id === addressId ? updatedAddress : address)), deliveryTimeLabel: state.selectedAddressId === addressId ? formatEtaFromAddress(updatedAddress) : state.deliveryTimeLabel, reviewReady: false }));
-        return updatedAddress;
       },
 
       setDefaultAddress: (addressId) => {
@@ -682,20 +647,11 @@ export const useDeliveryStore = create<DeliveryStoreState>()(
               return { ok: true, message: 'Đã xóa địa chỉ thành công.' };
             }
           }
+          return { ok: false, message: 'Không thể xóa địa chỉ.' };
         } catch (error: any) {
-          console.warn("⚠️ API deleteAddress fail, running fallback:", error);
-          if (error.response?.data?.message) {
-            return { ok: false, message: error.response.data.message };
-          }
+          console.error("API deleteAddress failed:", error);
+          return { ok: false, message: error.response?.data?.message || 'Lỗi khi xóa địa chỉ.' };
         }
-
-        // Local Fallback
-        const target = get().addresses.find((address) => address.id === addressId && address.customerId === customerId); if (!target) return { ok: false, message: 'Không tìm thấy địa chỉ.' };
-        if (get().orders.some((order) => order.customerId === customerId && order.addressId === addressId && ['placed', 'confirmed', 'preparing', 'delivering'].includes(order.status))) return { ok: false, message: 'Địa chỉ đang có đơn active.' };
-        const nextAddresses = get().addresses.filter((address) => address.id !== addressId);
-        const nextDefault = nextAddresses.find((address) => address.customerId === customerId && address.isDefault) ?? nextAddresses.find((address) => address.customerId === customerId) ?? null;
-        set((state) => ({ addresses: nextAddresses.map((address) => ({ ...address, isDefault: address.customerId === customerId ? address.id === nextDefault?.id : address.isDefault })), accounts: state.accounts.map((account) => account.id === customerId ? { ...account, defaultAddressId: nextDefault?.id } : account), selectedAddressId: state.selectedAddressId === addressId ? nextDefault?.id ?? null : state.selectedAddressId, deliveryTimeLabel: state.selectedAddressId === addressId ? formatEtaFromAddress(nextDefault) : state.deliveryTimeLabel, reviewReady: false }));
-        return { ok: true, message: 'Đã xóa địa chỉ.' };
       },
 
       checkout: async () => {
@@ -779,17 +735,11 @@ export const useDeliveryStore = create<DeliveryStoreState>()(
             }
             return realOrder;
           }
+          return null;
         } catch (error) { 
-          console.warn("⚠️ API Order fail, running fallback:", error); 
+          console.error("API Order failed:", error);
+          return null;
         }
-        
-        // Local Fallback
-        if (get().selectedPaymentMethod !== 'transfer') {
-          set((state) => ({ orders: [nextOrder, ...state.orders], cartItems: [], appliedCouponCode: null, deliveryInstructions: '', reviewReady: false }));
-        } else {
-          set((state) => ({ orders: [nextOrder, ...state.orders] }));
-        }
-        return nextOrder;
       },
 
       reorder: (orderId) => {
@@ -924,6 +874,6 @@ export function getDeliveryUserCards(state: DeliveryStoreState) { if (!state.cur
 export function getDeliveryOrderByCode(state: DeliveryStoreState, orderCode: string | undefined) { if (!orderCode) return null; return state.orders.find((order) => order.code.toLowerCase() === orderCode.toLowerCase()) ?? null; }
 export function getDeliveryOrderAddress(state: DeliveryStoreState, orderCode: string | undefined) { const order = getDeliveryOrderByCode(state, orderCode); if (!order) return null; return state.addresses.find((address) => address.id === order.addressId) ?? null; }
 export function getDeliveryMenuItemById(menuItemId: string) { return useDeliveryStore.getState().menuItems.find((item) => item.id === menuItemId) ?? null; }
-export function getAvailableCoupons() { return deliveryCoupons.filter((coupon) => coupon.active); }
+export function getAvailableCoupons() { return []; }
 function normalizePhone(value: string) { return value.replace(/\D/g, ''); }
 export function getDeliveryPublicOrderLookup(state: DeliveryStoreState, orderCode: string | undefined, contactNumber: string) { if (!orderCode) return null; const order = getDeliveryOrderByCode(state, orderCode); if (!order) return null; const owner = state.accounts.find((account) => account.id === order.customerId); if (owner) { return normalizePhone(owner.contactNumber) === normalizePhone(contactNumber) ? order : null; } return normalizePhone(order.customerId) === normalizePhone(contactNumber) ? order : null; }

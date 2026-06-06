@@ -60,112 +60,7 @@ interface StaffProfileUpdatePayload {
   newPassword?: string;
 }
 
-const initialAccounts: StaffAccount[] = [
-  {
-    id: 'od-001',
-    username: 'operations.director',
-    password: '123456',
-    fullName: 'Võ Hoàng Nam',
-    email: 'operations.director@vnlfastfood.vn',
-    phone: '0905000000',
-    role: 'OPERATIONS_DIRECTOR',
-    title: 'Giám đốc vận hành',
-    branchId: 'all-branches',
-    branchName: 'Toàn chuỗi VNL FastFood',
-    status: 'active',
-    dateOfBirth: '1995-01-01',
-  },
-  {
-    id: 'mgr-001',
-    username: 'manager.haichau',
-    password: '123456',
-    fullName: 'Nguyễn Tiến Lộc',
-    email: 'loc.manager@vnlfastfood.vn',
-    phone: '0905001001',
-    role: 'STORE_MANAGER',
-    title: 'Quản lý chi nhánh',
-    branchId: 'branch-hai-chau',
-    branchName: 'VNL FastFood - Hải Châu',
-    managerAccountId: 'od-001',
-    status: 'active',
-    dateOfBirth: '1995-01-01',
-  },
-  {
-    id: 'mgr-002',
-    username: 'manager.sontra',
-    password: '123456',
-    fullName: 'Trần Hà My',
-    email: 'my.store@vnlfastfood.vn',
-    phone: '0905001002',
-    role: 'STORE_MANAGER',
-    title: 'Quản lý chi nhánh',
-    branchId: 'branch-son-tra',
-    branchName: 'VNL FastFood - Sơn Trà',
-    managerAccountId: 'od-001',
-    status: 'active',
-    dateOfBirth: '1995-01-01',
-  },
-  {
-    id: 'mgr-003',
-    username: 'manager.hue',
-    password: '123456',
-    fullName: 'Lê Hoàng Nam',
-    email: 'nam.store@vnlfastfood.vn',
-    phone: '0905001003',
-    role: 'STORE_MANAGER',
-    title: 'Quản lý chi nhánh',
-    branchId: 'branch-hue-center',
-    branchName: 'VNL FastFood - Huế Center',
-    managerAccountId: 'od-001',
-    status: 'active',
-    dateOfBirth: '1995-01-01',
-  },
-  {
-    id: 'emp-001',
-    username: 'khang.cashier',
-    password: '123456',
-    fullName: 'Trần Minh Khang',
-    email: 'khang.cashier@vnlfastfood.vn',
-    phone: '0905123456',
-    role: 'STAFF',
-    title: 'Nhân viên POS',
-    branchId: 'branch-hai-chau',
-    branchName: 'VNL FastFood - Hải Châu',
-    managerAccountId: 'mgr-001',
-    status: 'active',
-    dateOfBirth: '1995-01-01',
-  },
-  {
-    id: 'emp-002',
-    username: 'ngoc.kitchen',
-    password: '123456',
-    fullName: 'Lê Bảo Ngọc',
-    email: 'ngoc.kitchen@vnlfastfood.vn',
-    phone: '0914333444',
-    role: 'STAFF',
-    title: 'Nhân viên POS',
-    branchId: 'branch-hai-chau',
-    branchName: 'VNL FastFood - Hải Châu',
-    managerAccountId: 'mgr-001',
-    status: 'active',
-    dateOfBirth: '1995-01-01',
-  },
-  {
-    id: 'emp-003',
-    username: 'huy.delivery',
-    password: '123456',
-    fullName: 'Phạm Quốc Huy',
-    email: 'huy.delivery@vnlfastfood.vn',
-    phone: '0935666777',
-    role: 'STAFF',
-    title: 'Nhân viên POS',
-    branchId: 'branch-hai-chau',
-    branchName: 'VNL FastFood - Hải Châu',
-    managerAccountId: 'mgr-001',
-    status: 'locked',
-    dateOfBirth: '1995-01-01',
-  },
-];
+const initialAccounts: StaffAccount[] = [];
 
 function normalize(value: string) {
   return value.trim().toLowerCase();
@@ -269,31 +164,11 @@ export const useStaffAuthStore = create<StaffAuthState>()(
           return { ok: false, message: "Sai tài khoản hoặc mật khẩu từ Server!" };
 
         } catch (error: any) {
-          if (error?.response) {
-            return {
-              ok: false,
-              message: error.response.data?.message || "Sai tài khoản, mật khẩu hoặc vai trò!"
-            };
-          }
-
-          console.warn("⚠️ API C# đang tắt hoặc lỗi, tự động chuyển sang chế độ OFFLINE (Mock Data)...");
-          
-          // 2. FALLBACK: DÙNG LẠI MOCK DATA NẾU C# LỖI
-          const account = get().accounts.find((item) => item.role === authRole && matchesIdentity(item, identity));
-
-          if (!account) {
-            return { ok: false, message: 'Không tìm thấy tài khoản (Offline Mode).' };
-          }
-
-          if (account.status === 'locked') {
-            return { ok: false, message: 'Tài khoản này đang bị khóa. Vui lòng liên hệ quản lý.' };
-          }
-
-          if (account.password !== password) {
-            return { ok: false, message: 'Mật khẩu chưa đúng.' };
-          }
-
-          return { ok: true, message: 'Đăng nhập thành công (Offline Mode).', account };
+          console.error("Staff login error:", error);
+          return {
+            ok: false,
+            message: error.response?.data?.message || "Không thể kết nối tới máy chủ. Vui lòng kiểm tra Backend C#."
+          };
         }
       },
 
@@ -414,35 +289,11 @@ export const useStaffAuthStore = create<StaffAuthState>()(
           }
           return { ok: false, message: response.data.message || 'Cập nhật thất bại.' };
         } catch (error: any) {
-          console.warn("⚠️ Không thể kết nối tới Backend, tự động chuyển sang chế độ OFFLINE (Mock Data)...");
-
-          const account = get().accounts.find((item) => item.id === accountId);
-          if (!account) return { ok: false, message: 'Không tìm thấy tài khoản (Offline Mode).' };
-
-          const nextPassword = payload.newPassword?.trim();
-          if (nextPassword) {
-            if (payload.currentPassword !== account.password) {
-              return { ok: false, message: 'Mật khẩu hiện tại chưa đúng (Offline Mode).' };
-            }
-
-            if (nextPassword.length < 6) {
-              return { ok: false, message: 'Mật khẩu mới phải có ít nhất 6 ký tự (Offline Mode).' };
-            }
-          }
-
-          const updatedAccount: StaffAccount = {
-            ...account,
-            fullName: payload.fullName.trim(),
-            email: payload.email.trim(),
-            phone: payload.phone.trim(),
-            password: nextPassword || account.password,
+          console.error("Update profile error:", error);
+          return {
+            ok: false,
+            message: error.response?.data?.message || "Không thể kết nối tới máy chủ để cập nhật thông tin."
           };
-
-          set((state) => ({
-            accounts: state.accounts.map((item) => item.id === accountId ? updatedAccount : item),
-          }));
-
-          return { ok: true, message: 'Đã cập nhật thông tin cá nhân (Offline Mode).', account: updatedAccount };
         }
       },
 

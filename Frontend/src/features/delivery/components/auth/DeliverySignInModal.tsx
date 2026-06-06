@@ -18,7 +18,11 @@ export function DeliverySignInModal() {
   const [helperMessage, setHelperMessage] = useState('');
 
   useEffect(() => {
-    if (!signInModalOpen) return undefined;
+    if (!signInModalOpen) {
+      setEmail('');
+      setPassword('');
+      return undefined;
+    }
 
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -38,9 +42,9 @@ export function DeliverySignInModal() {
 
   if (!signInModalOpen) return null;
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const ok = signIn(email, password);
+    const ok = await signIn(email, password);
     if (!ok) return;
 
     const requestedPath = consumeSignInRedirectPath();
@@ -63,9 +67,7 @@ export function DeliverySignInModal() {
 
         <p className="delivery-modal__eyebrow">Customer Sign In</p>
         <h2 id="delivery-signin-title" className="delivery-modal__title">Sign in to continue your order</h2>
-        <p className="delivery-modal__text">
-          Demo account: <strong>lan.nguyen@example.com</strong> hoặc <strong>0905123001</strong> / <strong>VnlFastfood1</strong>
-        </p>
+
 
         <form className="delivery-modal__form" onSubmit={handleSubmit}>
           <label className="delivery-form__field">

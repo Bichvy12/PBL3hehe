@@ -175,5 +175,5 @@ Dự án hiện đã hoàn thành các giai đoạn nền tảng cốt lõi:
 *   [x] **Giai đoạn 2:** Nối API luồng POS hoàn chỉnh với database SQL Server thực tế (Ca làm việc, đặt món, thanh toán).
 *   [x] **Giai đoạn 3:** Hoàn thành cổng Giám đốc vận hành (Quản lý chi nhánh, Master menu, phê duyệt cung ứng cơ bản).
 *   [x] **Giai đoạn 4:** Hoàn thành cổng Quản lý cửa hàng (Quản lý nhân viên chi nhánh, đồng bộ menu, quản trị kho và gửi yêu cầu nhập hàng).
-*   [ ] **Giai đoạn 5 (Sắp tới):** Hoàn thiện cổng đặt hàng trực tuyến (Delivery Portal) cho khách hàng và luồng đồng bộ đơn đặt hàng online về các chi nhánh gần nhất.
+*   [x] **Giai đoạn 5:** Hoàn thành cổng đặt hàng trực tuyến (Delivery Portal) cho khách hàng và đồng bộ đơn đặt hàng online về phân hệ quản lý của chi nhánh.
 *   [ ] **Giai đoạn 6:** Kiểm thử tích hợp tự động toàn diện và đóng gói Docker container để sẵn sàng deploy Cloud.
