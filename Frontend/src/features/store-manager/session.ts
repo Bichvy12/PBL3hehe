@@ -32,6 +32,8 @@ export function getStaffSession(): StaffSession | null {
 
 export function clearStaffSession() {
   window.localStorage.removeItem(STAFF_SESSION_KEY);
+  window.localStorage.removeItem('vnl_selected_branch_id');
+  window.localStorage.removeItem('vnl_selected_branch_name');
   clearStaffAccessToken();
 }
 

@@ -82,6 +82,7 @@ export type PosPromotion = {
 
 interface SharedPosState {
   initialized: boolean;
+  initializedToken: string | null;
   shift: ApiShift | null;
   order: PosOrder | null;
   products: PosProduct[];
@@ -90,6 +91,7 @@ interface SharedPosState {
   loading: boolean;
   error: string | null;
   setInitialized: (val: boolean) => void;
+  setInitializedToken: (val: string | null) => void;
   setShift: (val: ApiShift | null | ((prev: ApiShift | null) => ApiShift | null)) => void;
   setOrder: (val: PosOrder | null | ((prev: PosOrder | null) => PosOrder | null)) => void;
   setProducts: (val: PosProduct[]) => void;
@@ -97,10 +99,12 @@ interface SharedPosState {
   setCategories: (val: { categoryID: number; categoryName: string }[]) => void;
   setLoading: (val: boolean) => void;
   setError: (val: string | null) => void;
+  reset: () => void;
 }
 
 const useSharedPosStore = create<SharedPosState>((set) => ({
   initialized: false,
+  initializedToken: null,
   shift: null,
   order: null,
   products: [],
@@ -109,6 +113,7 @@ const useSharedPosStore = create<SharedPosState>((set) => ({
   loading: true,
   error: null,
   setInitialized: (initialized) => set({ initialized }),
+  setInitializedToken: (initializedToken) => set({ initializedToken }),
   setShift: (shift) => set((state) => ({
     shift: typeof shift === 'function' ? shift(state.shift) : shift
   })),
@@ -120,6 +125,17 @@ const useSharedPosStore = create<SharedPosState>((set) => ({
   setCategories: (categories) => set({ categories }),
   setLoading: (loading) => set({ loading }),
   setError: (error) => set({ error }),
+  reset: () => set({
+    initialized: false,
+    initializedToken: null,
+    shift: null,
+    order: null,
+    products: [],
+    promotions: [],
+    categories: [],
+    loading: true,
+    error: null,
+  }),
 }));
 
 function mapDish(d: ApiDish): PosProduct {
@@ -185,13 +201,15 @@ function mapPromotion(p: ApiPromotion): PosPromotion {
 export function usePosApi() {
   const {
     initialized, setInitialized,
+    initializedToken, setInitializedToken,
     shift, setShift,
     order, setOrder,
     products, setProducts,
     promotions, setPromotions,
     categories, setCategories,
     loading, setLoading,
-    error, setError
+    error, setError,
+    reset
   } = useSharedPosStore();
 
   const applyOrder = useCallback((apiOrder: ApiOrder | null) => {
@@ -233,12 +251,12 @@ export function usePosApi() {
   }, [setOrder]);
 
   useEffect(() => {
-    if (initialized) return;
+    const token = localStorage.getItem('vnl_staff_access_token');
+    if (initialized && initializedToken === token) return;
     const init = async () => {
       setLoading(true);
       setError(null);
       try {
-        const token = localStorage.getItem('vnl_staff_access_token');
         if (!token) {
           setError('Vui lòng đăng nhập nhân viên trước khi sử dụng POS.');
           return;
@@ -255,6 +273,7 @@ export function usePosApi() {
         setProducts(dishes.map(mapDish));
         setPromotions(promos.map(mapPromotion));
         setCategories(Array.isArray(cats) ? cats : []);
+        setInitializedToken(token);
         setInitialized(true);
 
         if (activeShift?.status === 'open') {
@@ -278,7 +297,7 @@ export function usePosApi() {
       }
     };
     init();
-  }, [initialized, setShift, setProducts, setPromotions, setCategories, setInitialized, setOrder, setLoading, setError]);
+  }, [initialized, initializedToken, setShift, setProducts, setPromotions, setCategories, setInitialized, setInitializedToken, setOrder, setLoading, setError]);
 
   const openShift = useCallback(
     async (payload: { shiftName: string; openingCash: number; cashierPhone?: string }) => {
@@ -484,6 +503,10 @@ export function usePosApi() {
     [order, applyOrder, reloadDishes],
   );
 
+  const resetPosState = useCallback(() => {
+    reset();
+  }, [reset]);
+
   return {
     loading,
     error,
@@ -511,5 +534,6 @@ export function usePosApi() {
     redeemCustomerPoints,
     revertRedeemedPoints,
     completeOrderPayment,
+    resetPosState,
   };
 }

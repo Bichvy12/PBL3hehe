@@ -124,6 +124,16 @@ function toServiceResult<T>(payload: unknown, fallbackMessage: string): ServiceR
   return { success, message, data };
 }
 
+function handleApiError<T>(err: any, fallbackMessage: string): ServiceResult<T> {
+  console.error('API call error:', err);
+  const data = err.response?.data;
+  const message = data?.message ?? data?.Message ?? err.message ?? fallbackMessage;
+  return {
+    success: false,
+    message: String(message),
+  };
+}
+
 // ─── Shift API ────────────────────────────────────────────────
 
 export const shiftApi = {
@@ -138,12 +148,14 @@ export const shiftApi = {
   }) =>
     axiosClient
       .post<ServiceResult<ApiShift>>('/Shift/open', payload)
-      .then((r) => toServiceResult<ApiShift>(r.data, 'Mở ca thất bại')),
+      .then((r) => toServiceResult<ApiShift>(r.data, 'Mở ca thất bại'))
+      .catch((err) => handleApiError<ApiShift>(err, 'Mở ca thất bại')),
 
   close: (shiftId: number, closingCash: number) =>
     axiosClient
       .post<ServiceResult<ApiShift>>(`/Shift/${shiftId}/close`, { closingCash })
-      .then((r) => toServiceResult<ApiShift>(r.data, 'Đóng ca thất bại')),
+      .then((r) => toServiceResult<ApiShift>(r.data, 'Đóng ca thất bại'))
+      .catch((err) => handleApiError<ApiShift>(err, 'Đóng ca thất bại')),
 
   getHistory: () =>
     axiosClient.get<ApiShift[]>('/Shift/history').then((r) => r.data ?? []),

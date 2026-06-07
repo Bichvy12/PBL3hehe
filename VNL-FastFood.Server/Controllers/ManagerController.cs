@@ -31,6 +31,19 @@ namespace VNL_FastFood.Server.Controllers
             _supplyService = supplyService;
         }
 
+        private string GetBranchId()
+        {
+            var role = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "";
+            if (role == "OPERATIONS_DIRECTOR")
+            {
+                if (Request.Headers.TryGetValue("X-Branch-Id", out var customBranchId) && !string.IsNullOrEmpty(customBranchId))
+                {
+                    return customBranchId.ToString();
+                }
+            }
+            return User.FindFirst("branchId")?.Value ?? "";
+        }
+
         // ========================================================
         // 1. DANH SACH NHAN VIEN THEO CHI NHANH
         // ========================================================
@@ -96,26 +109,35 @@ namespace VNL_FastFood.Server.Controllers
         [HttpGet("inventory")]
         public async Task<IActionResult> GetBranchInventory()
         {
-            var branchId = User.FindFirst("branchId")?.Value ?? "";
+            var branchId = GetBranchId();
 
-            var list = await _context.BranchInventories
-                .Where(bi => bi.BranchID == branchId)
-                .Include(bi => bi.Ingredient)
+            // Lấy tất cả nguyên liệu đang hoạt động
+            var activeIngredients = await _context.Ingredients
+                .Where(i => i.Status == "active")
                 .ToListAsync();
 
-            var items = list
-                .Select(bi => new
+            // Lấy tồn kho thực tế của chi nhánh hiện tại
+            var branchInventories = await _context.BranchInventories
+                .Where(bi => bi.BranchID == branchId)
+                .ToListAsync();
+
+            var items = activeIngredients
+                .Select(ing =>
                 {
-                    ingredientId = bi.IngredientID,
-                    id = bi.BranchInventoryID,
-                    branchId = bi.BranchID,
-                    name = bi.Ingredient != null ? bi.Ingredient.Name : "N/A",
-                    unit = bi.Ingredient != null ? bi.Ingredient.Unit : "",
-                    currentStock = bi.Quantity,
-                    quantity = bi.Quantity,
-                    minStock = bi.Ingredient != null ? bi.Ingredient.MinStockLevel : 0,
-                    warningThreshold = bi.Ingredient != null ? bi.Ingredient.MinStockLevel : 0,
-                    updatedAt = bi.UpdatedAt
+                    var inv = branchInventories.FirstOrDefault(bi => bi.IngredientID == ing.IngredientID);
+                    return new
+                    {
+                        ingredientId = ing.IngredientID,
+                        id = inv?.BranchInventoryID ?? 0,
+                        branchId = branchId,
+                        name = ing.Name,
+                        unit = ing.Unit,
+                        currentStock = inv?.Quantity ?? 0m,
+                        quantity = inv?.Quantity ?? 0m,
+                        minStock = ing.MinStockLevel,
+                        warningThreshold = ing.MinStockLevel,
+                        updatedAt = inv?.UpdatedAt ?? ing.CreatedAt
+                    };
                 })
                 .OrderBy(item => item.name)
                 .ToList();
@@ -127,7 +149,7 @@ namespace VNL_FastFood.Server.Controllers
         [HttpPut("inventory/{ingredientId}")]
         public async Task<IActionResult> UpdateBranchInventory(int ingredientId, [FromBody] UpdateBranchInventoryRequest req)
         {
-            var branchId = User.FindFirst("branchId")?.Value ?? "";
+            var branchId = GetBranchId();
 
             var inv = await _context.BranchInventories
                 .FirstOrDefaultAsync(bi => bi.BranchID == branchId && bi.IngredientID == ingredientId);
@@ -161,7 +183,7 @@ namespace VNL_FastFood.Server.Controllers
         [HttpGet("import-requests")]
         public async Task<IActionResult> GetBranchImportRequests()
         {
-            var branchId = User.FindFirst("branchId")?.Value ?? "";
+            var branchId = GetBranchId();
 
             var requests = await _context.ImportRequests
                 .Where(r => r.BranchID == branchId)
@@ -191,7 +213,7 @@ namespace VNL_FastFood.Server.Controllers
         [HttpPost("import-requests")]
         public async Task<IActionResult> CreateBranchImportRequest([FromBody] CreateBranchImportRequest req)
         {
-            var branchId = User.FindFirst("branchId")?.Value ?? "";
+            var branchId = GetBranchId();
             var branch = await _context.Branches.FindAsync(branchId);
             var ingredient = await _context.Ingredients.FindAsync(req.IngredientId);
 
@@ -233,7 +255,7 @@ namespace VNL_FastFood.Server.Controllers
         [HttpGet("orders")]
         public async Task<IActionResult> GetOrders()
         {
-            var branchId = User.FindFirst("branchId")?.Value ?? "";
+            var branchId = GetBranchId();
 
             // Lấy tất cả số điện thoại nhân viên thuộc chi nhánh để dự phòng nếu StoreID null
             var branchUserPhones = await _context.Users
@@ -297,7 +319,7 @@ namespace VNL_FastFood.Server.Controllers
         [HttpGet("branch-menu")]
         public async Task<IActionResult> GetBranchMenu()
         {
-            var branchId = User.FindFirst("branchId")?.Value ?? "";
+            var branchId = GetBranchId();
 
             // Lấy tất cả MasterMenuItems
             var masterItems = await _context.MasterMenuItems.ToListAsync();
@@ -372,7 +394,7 @@ namespace VNL_FastFood.Server.Controllers
         [HttpGet("analytics/revenue")]
         public async Task<IActionResult> GetAnalyticsRevenue([FromQuery] string from, [FromQuery] string to)
         {
-            var branchId = User.FindFirst("branchId")?.Value ?? "";
+            var branchId = GetBranchId();
 
             if (!DateTime.TryParse(from, out var fromDate) || !DateTime.TryParse(to, out var toDate))
             {
@@ -438,7 +460,7 @@ namespace VNL_FastFood.Server.Controllers
         [HttpGet("analytics/top-dishes")]
         public async Task<IActionResult> GetAnalyticsTopDishes([FromQuery] string from, [FromQuery] string to, [FromQuery] int limit = 10)
         {
-            var branchId = User.FindFirst("branchId")?.Value ?? "";
+            var branchId = GetBranchId();
 
             if (!DateTime.TryParse(from, out var fromDate) || !DateTime.TryParse(to, out var toDate))
             {
@@ -482,7 +504,7 @@ namespace VNL_FastFood.Server.Controllers
         [HttpGet("customers")]
         public async Task<IActionResult> GetCustomers()
         {
-            var branchId = User.FindFirst("branchId")?.Value ?? "";
+            var branchId = GetBranchId();
 
             // Lấy tất cả các đơn hàng tại chi nhánh này để biết khách hàng nào đã phát sinh giao dịch
             var orders = await _context.Orders
@@ -524,7 +546,7 @@ namespace VNL_FastFood.Server.Controllers
         [HttpGet("feedbacks")]
         public async Task<IActionResult> GetFeedbacks()
         {
-            var branchId = User.FindFirst("branchId")?.Value ?? "";
+            var branchId = GetBranchId();
 
             var feedbacks = await _context.CustomerFeedbacks
                 .Where(f => f.BranchID == branchId)

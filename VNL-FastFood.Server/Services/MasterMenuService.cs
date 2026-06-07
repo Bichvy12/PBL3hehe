@@ -51,6 +51,11 @@ namespace VNL_FastFood.Server.Services
         /// <summary>Tạo món mới trong thực đơn tổng</summary>
         public async Task<ServiceResult> CreateAsync(CreateMasterMenuItemRequest req)
         {
+            if (await _context.MasterMenuItems.AnyAsync(m => m.SKU.ToLower() == req.SKU.Trim().ToLower()))
+            {
+                return new ServiceResult { Success = false, Message = $"Mã SKU '{req.SKU}' đã tồn tại trong thực đơn." };
+            }
+
             var item = new MasterMenuItem
             {
                 SKU = req.SKU,

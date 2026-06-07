@@ -62,8 +62,10 @@ export function ShiftSummaryPage() {
       } else {
         window.alert(result?.message || "Đóng ca thất bại.");
       }
-    } catch {
-      window.alert("Lỗi hệ thống khi đóng ca.");
+    } catch (error: any) {
+      console.error(error);
+      const errMsg = error?.response?.data?.message || error?.response?.data?.Message || error?.message || "Lỗi hệ thống khi đóng ca.";
+      window.alert(errMsg);
     } finally {
       setIsClosing(false);
     }

@@ -1,0 +1,120 @@
+--- 6/6/2026 10:17:48 PM ---
+User Identity Name: khang.cashier
+User IsAuthenticated: True
+Claim: http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier = 0905123456
+Claim: http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name = khang.cashier
+Claim: http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name = Trần Minh Khanh
+Claim: http://schemas.microsoft.com/ws/2008/06/identity/claims/role = STAFF
+Claim: branchId = S001
+Claim: exp = 1780787426
+Claim: iss = VNL-FastFood
+Claim: aud = VNL-FastFood-Client
+Extracted storeId: 'S001'
+--- 6/6/2026 10:17:49 PM ---
+User Identity Name: khang.cashier
+User IsAuthenticated: True
+Claim: http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier = 0905123456
+Claim: http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name = khang.cashier
+Claim: http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name = Trần Minh Khanh
+Claim: http://schemas.microsoft.com/ws/2008/06/identity/claims/role = STAFF
+Claim: branchId = S001
+Claim: exp = 1780787426
+Claim: iss = VNL-FastFood
+Claim: aud = VNL-FastFood-Client
+Extracted storeId: 'S001'
+--- 6/6/2026 10:17:49 PM ---
+User Identity Name: khang.cashier
+User IsAuthenticated: True
+Claim: http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier = 0905123456
+Claim: http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name = khang.cashier
+Claim: http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name = Trần Minh Khanh
+Claim: http://schemas.microsoft.com/ws/2008/06/identity/claims/role = STAFF
+Claim: branchId = S001
+Claim: exp = 1780787426
+Claim: iss = VNL-FastFood
+Claim: aud = VNL-FastFood-Client
+Extracted storeId: 'S001'
+--- 6/6/2026 10:17:49 PM ---
+User Identity Name: khang.cashier
+User IsAuthenticated: True
+Claim: http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier = 0905123456
+Claim: http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name = khang.cashier
+Claim: http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name = Trần Minh Khanh
+Claim: http://schemas.microsoft.com/ws/2008/06/identity/claims/role = STAFF
+Claim: branchId = S001
+Claim: exp = 1780787426
+Claim: iss = VNL-FastFood
+Claim: aud = VNL-FastFood-Client
+Extracted storeId: 'S001'
+--- 6/6/2026 10:19:03 PM ---
+User Identity Name: khang.cashier
+User IsAuthenticated: True
+Claim: http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier = 0905123456
+Claim: http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name = khang.cashier
+Claim: http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name = Trần Minh Khanh
+Claim: http://schemas.microsoft.com/ws/2008/06/identity/claims/role = STAFF
+Claim: branchId = S001
+Claim: exp = 1780787426
+Claim: iss = VNL-FastFood
+Claim: aud = VNL-FastFood-Client
+Extracted storeId: 'S001'
+--- 6/6/2026 10:19:03 PM ---
+User Identity Name: khang.cashier
+User IsAuthenticated: True
+Claim: http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier = 0905123456
+Claim: http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name = khang.cashier
+Claim: http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name = Trần Minh Khanh
+Claim: http://schemas.microsoft.com/ws/2008/06/identity/claims/role = STAFF
+Claim: branchId = S001
+Claim: exp = 1780787426
+Claim: iss = VNL-FastFood
+Claim: aud = VNL-FastFood-Client
+Extracted storeId: 'S001'
+--- 6/6/2026 10:19:12 PM ---
+User Identity Name: khang.cashier
+User IsAuthenticated: True
+Claim: http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier = 0905123456
+Claim: http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name = khang.cashier
+Claim: http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name = Trần Minh Khanh
+Claim: http://schemas.microsoft.com/ws/2008/06/identity/claims/role = STAFF
+Claim: branchId = S001
+Claim: exp = 1780787426
+Claim: iss = VNL-FastFood
+Claim: aud = VNL-FastFood-Client
+Extracted storeId: 'S001'
+--- 6/6/2026 10:19:12 PM ---
+User Identity Name: khang.cashier
+User IsAuthenticated: True
+Claim: http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier = 0905123456
+Claim: http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name = khang.cashier
+Claim: http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name = Trần Minh Khanh
+Claim: http://schemas.microsoft.com/ws/2008/06/identity/claims/role = STAFF
+Claim: branchId = S001
+Claim: exp = 1780787426
+Claim: iss = VNL-FastFood
+Claim: aud = VNL-FastFood-Client
+Extracted storeId: 'S001'
+--- 6/6/2026 10:19:12 PM ---
+User Identity Name: khang.cashier
+User IsAuthenticated: True
+Claim: http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier = 0905123456
+Claim: http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name = khang.cashier
+Claim: http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name = Trần Minh Khanh
+Claim: http://schemas.microsoft.com/ws/2008/06/identity/claims/role = STAFF
+Claim: branchId = S001
+Claim: exp = 1780787426
+Claim: iss = VNL-FastFood
+Claim: aud = VNL-FastFood-Client
+Extracted storeId: 'S001'
+--- 6/6/2026 10:19:12 PM ---
+User Identity Name: khang.cashier
+User IsAuthenticated: True
+Claim: http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier = 0905123456
+Claim: http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name = khang.cashier
+Claim: http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name = Trần Minh Khanh
+Claim: http://schemas.microsoft.com/ws/2008/06/identity/claims/role = STAFF
+Claim: branchId = S001
+Claim: exp = 1780787426
+Claim: iss = VNL-FastFood
+Claim: aud = VNL-FastFood-Client
+Extracted storeId: 'S001'

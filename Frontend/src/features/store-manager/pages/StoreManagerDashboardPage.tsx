@@ -85,7 +85,7 @@ export function StoreManagerDashboardPage() {
     <div className="sm-grid">
       <StoreManagerPageHeading
         eyebrow="Store manager workspace"
-        title={`Tổng quan ${session?.branchName ?? branch.name}`}
+        title={`Tổng quan ${branch.name ?? session?.branchName}`}
       />
 
       <div className="sm-grid sm-grid--stats">
@@ -103,7 +103,7 @@ export function StoreManagerDashboardPage() {
               <p className="sm-eyebrow">Password reset inbox</p>
               <h2 style={{ margin: 0 }}>Thông báo quên mật khẩu nhân viên</h2>
               <p className="sm-muted" style={{ margin: '6px 0 0' }}>
-                Chỉ hiển thị yêu cầu của nhân viên POS thuộc {session?.branchName ?? branch.name}.
+                Chỉ hiển thị yêu cầu của nhân viên POS thuộc {branch.name ?? session?.branchName}.
               </p>
             </div>
             <span className="sm-badge sm-badge--yellow">{pendingPasswordRequests.length} yêu cầu chờ</span>

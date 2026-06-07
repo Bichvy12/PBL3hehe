@@ -42,7 +42,7 @@ namespace VNL_FastFood.Server.Services
                           RoleName    = x.urs.r.RoleName,
                           StoreName   = x.urs.s.StoreName,
                           HasAccount  = account != null,
-                          IsActive    = account != null && account.IsActive,
+                          IsActive    = account == null || account.IsActive,
                           Username    = account != null ? account.Username : string.Empty,
                           CitizenID   = x.urs.u.CitizenID,
                           Gender      = x.urs.u.Gender,
@@ -78,7 +78,7 @@ namespace VNL_FastFood.Server.Services
                           RoleName    = x.urs.r.RoleName,
                           StoreName   = x.urs.s.StoreName,
                           HasAccount  = account != null,
-                          IsActive    = account != null && account.IsActive,
+                          IsActive    = account == null || account.IsActive,
                           Username    = account != null ? account.Username : string.Empty,
                           CitizenID   = x.urs.u.CitizenID,
                           Gender      = x.urs.u.Gender,
@@ -232,15 +232,26 @@ namespace VNL_FastFood.Server.Services
 
             var account = _context.Accounts.FirstOrDefault(a => a.UserPhone == phoneNumber);
             if (account != null)
+            {
                 account.IsActive = false;
+            }
+            else
+            {
+                _context.Accounts.Add(new Account
+                {
+                    Username  = phoneNumber,
+                    Password  = "",
+                    UserPhone = phoneNumber,
+                    IsActive  = false,
+                });
+            }
 
-            _context.Users.Remove(user);
             _context.SaveChanges();
 
             return new ServiceResult
             {
                 Success = true,
-                Message = $"Đã xóa nhân viên '{user.FullName}'. Tài khoản đã bị vô hiệu hóa."
+                Message = $"Đã khóa nhân viên '{user.FullName}' thành công."
             };
         }
 

@@ -81,8 +81,8 @@ interface OperationsDirectorState {
   toggleBranchStatus: (branchId: string) => Promise<void>;
   assignBranchManager: (branchId: string, managerPhone: string) => Promise<void>;
 
-  addMenuItem: (payload: Omit<MasterMenuItem, 'id' | 'updatedAt'>) => Promise<void>;
-  updateMenuItem: (itemId: string, payload: Partial<MasterMenuItem>) => Promise<void>;
+  addMenuItem: (payload: Omit<MasterMenuItem, 'id' | 'updatedAt'>) => Promise<boolean>;
+  updateMenuItem: (itemId: string, payload: Partial<MasterMenuItem>) => Promise<boolean>;
   deleteOrDeactivateMenuItem: (itemId: string) => Promise<void>;
   updateMenuPrice: (itemId: string, basePrice: number) => Promise<void>;
   addCombo: (payload: Omit<MasterCombo, 'id'>) => Promise<boolean>;
@@ -416,34 +416,24 @@ export const useOperationsDirectorStore = create<OperationsDirectorState>((set, 
 
   addMenuItem: async (payload) => {
     try {
-      const res = await opsDirectorApi.createMasterMenuItem({
-        sku: payload.sku,
-        name: payload.name,
-        category: payload.category,
-        description: payload.description,
-        basePrice: payload.basePrice,
-        image: payload.image,
-        status: payload.status,
-        taxRate: payload.taxRate,
-        serviceFeeRate: payload.serviceFeeRate,
-        availableBranches: payload.availableBranches,
-        isCombo: payload.isCombo,
-      });
+      const res = await opsDirectorApi.createMasterMenuItem(payload);
       const result = parseServiceResult(res.data);
       if (!result.success) {
         window.alert(result.message || 'Không tạo được món.');
-        return;
+        return false;
       }
       await get().fetchMasterMenu();
+      return true;
     } catch (error) {
       console.error(error);
       window.alert('Lỗi khi tạo món master.');
+      return false;
     }
   },
 
   updateMenuItem: async (itemId, payload) => {
     const id = Number(itemId);
-    if (Number.isNaN(id)) return;
+    if (Number.isNaN(id)) return false;
     try {
       const res = await opsDirectorApi.updateMasterMenuItem(id, {
         name: payload.name,
@@ -459,13 +449,15 @@ export const useOperationsDirectorStore = create<OperationsDirectorState>((set, 
       const result = parseServiceResult(res.data);
       if (!result.success) {
         window.alert(result.message || 'Cập nhật món thất bại.');
-        return;
+        return false;
       }
       await get().fetchMasterMenu();
       await get().fetchOperationsCatalog();
+      return true;
     } catch (error) {
       console.error(error);
       window.alert('Lỗi khi cập nhật món.');
+      return false;
     }
   },
 

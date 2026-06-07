@@ -12,7 +12,7 @@ const primaryNavItems = [
 export function StaffLayout() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { currentShift, isShiftOpen, closeShift } = usePosApi();
+  const { currentShift, isShiftOpen, closeShift, resetPosState } = usePosApi();
   const session = getStaffSession();
 
   if (location.pathname === '/staff/login' || location.pathname.startsWith('/staff/manager') || location.pathname.startsWith('/staff/operations')) {
@@ -24,6 +24,7 @@ export function StaffLayout() {
     : `${currentShift.shiftName} • Quỹ đầu ca ${formatCurrency(currentShift.openingCash)}`;
 
   const handleLogout = () => {
+    resetPosState();
     clearStaffSession();
     navigate('/staff/login');
   };
@@ -47,11 +48,14 @@ export function StaffLayout() {
           const result = await closeShift(0);
           if (result?.success) {
             window.alert("Đã đóng ca thành công!");
+            navigate('/staff/shifts');
           } else {
             window.alert(result?.message || "Đóng ca thất bại.");
           }
-        } catch {
-          window.alert("Lỗi hệ thống khi đóng ca.");
+        } catch (error: any) {
+          console.error(error);
+          const errMsg = error?.response?.data?.message || error?.response?.data?.Message || error?.message || "Lỗi hệ thống khi đóng ca.";
+          window.alert(errMsg);
         }
       }
     } else {

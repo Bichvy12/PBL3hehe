@@ -206,9 +206,12 @@ export function OperationsDirectorMasterMenuPage() {
     };
 
     void (async () => {
-      if (form.id) await updateMenuItem(form.id, payload);
-      else await addMenuItem(payload);
-      resetForm();
+      let ok = false;
+      if (form.id) ok = await updateMenuItem(form.id, payload);
+      else ok = await addMenuItem(payload);
+      if (ok) {
+        resetForm();
+      }
     })();
   };
 

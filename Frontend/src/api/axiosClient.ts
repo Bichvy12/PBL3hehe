@@ -43,6 +43,10 @@ axiosClient.interceptors.request.use((config) => {
   const staffToken = getStaffAccessToken();
   if (staffToken) {
     config.headers.Authorization = `Bearer ${staffToken}`;
+    const selectedBranchId = localStorage.getItem('vnl_selected_branch_id');
+    if (selectedBranchId) {
+      config.headers['X-Branch-Id'] = selectedBranchId;
+    }
     return config;
   }
 

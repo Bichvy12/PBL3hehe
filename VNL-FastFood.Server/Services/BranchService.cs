@@ -23,9 +23,10 @@ namespace VNL_FastFood.Server.Services
             var result = new List<BranchDto>();
             foreach (var b in branches)
             {
-                // Đếm doanh thu và đơn hàng hôm nay (nối qua StoreID nếu có)
+                var todayStart = today;
+                var todayEnd = today.AddDays(1);
                 var todayOrders = await _context.Orders
-                    .Where(o => o.Status == "completed" && o.CreatedAt.Date == today && o.StoreID == b.BranchID)
+                    .Where(o => o.Status == "completed" && o.PaidAt >= todayStart && o.PaidAt < todayEnd && o.StoreID == b.BranchID)
                     .ToListAsync();
 
                 var staffCount = await _context.Users

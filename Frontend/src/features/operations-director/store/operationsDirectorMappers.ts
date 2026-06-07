@@ -336,8 +336,9 @@ export function mapEmployeeToManager(raw: unknown, assignedPhones: Set<string>):
 
 export function parseServiceResult(data: unknown): { success: boolean; message: string; data: unknown } {
   const o = (data ?? {}) as Record<string, unknown>;
+  const hasSuccessProp = ('success' in o) || ('Success' in o) || ('ok' in o) || ('Ok' in o);
   return {
-    success: Boolean(o.success ?? o.Success),
+    success: hasSuccessProp ? Boolean(o.success ?? o.Success ?? o.ok ?? o.Ok) : true,
     message: String(o.message ?? o.Message ?? ''),
     data: o.data !== undefined ? o.data : o.Data,
   };

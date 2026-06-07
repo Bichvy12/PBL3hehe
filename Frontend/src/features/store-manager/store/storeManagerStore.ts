@@ -268,6 +268,8 @@ interface StoreManagerState {
 function getBranchId(): string {
   const selectedId = useStoreManagerStore.getState?.().selectedBranchId;
   if (selectedId) return selectedId;
+  const storedId = localStorage.getItem('vnl_selected_branch_id');
+  if (storedId) return storedId;
   return getStaffSession()?.branchId ?? managedBranch.id;
 }
 
@@ -275,13 +277,20 @@ export const useStoreManagerStore = create<StoreManagerState>((set, get) => ({
   /* initial data — empty (populated via hydrateFromApi) */
   branch: (() => {
     const s = getStaffSession();
+    const storedId = localStorage.getItem('vnl_selected_branch_id');
+    const storedName = localStorage.getItem('vnl_selected_branch_name');
+    if (s?.role === 'OPERATIONS_DIRECTOR' && storedId && storedName) {
+      return { id: storedId, name: storedName, address: '', hotline: '' };
+    }
     return s
       ? { id: s.branchId, name: s.branchName, address: '', hotline: '' }
       : managedBranch;
   })(),
-  selectedBranchId: null,
-  selectedBranchName: null,
+  selectedBranchId: localStorage.getItem('vnl_selected_branch_id'),
+  selectedBranchName: localStorage.getItem('vnl_selected_branch_name'),
   setSelectedBranch: (branchId, branchName) => {
+    localStorage.setItem('vnl_selected_branch_id', branchId);
+    localStorage.setItem('vnl_selected_branch_name', branchName);
     set({
       selectedBranchId: branchId,
       selectedBranchName: branchName,

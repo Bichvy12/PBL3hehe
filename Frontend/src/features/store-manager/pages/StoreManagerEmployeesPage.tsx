@@ -198,7 +198,17 @@ export function StoreManagerEmployeesPage() {
                     <td><strong>{employee.fullName}</strong><br /><span className="sm-muted">{employee.role}</span></td>
                     <td>{employee.phone}<br /><span className="sm-muted">{employee.email}</span><br /><span className="sm-muted">{employee.address}</span></td>
                     <td>{employee.gender}<br /><span className="sm-muted">Sinh: {formatDate(employee.dateOfBirth)}</span><br /><span className="sm-muted">CCCD: {employee.citizenId}</span></td>
-                    <td><strong>{employee.username}</strong><br /><span className="sm-muted">Mật khẩu đã cấu hình</span></td>
+                    <td>
+                      {employee.username ? (
+                        <>
+                          <strong>{employee.username}</strong>
+                          <br />
+                          <span className="sm-muted">Mật khẩu đã cấu hình</span>
+                        </>
+                      ) : (
+                        <span className="sm-muted">Chưa cấp tài khoản</span>
+                      )}
+                    </td>
                     <td><span className={employeeStatusBadge(employee.status)}>{employeeStatusLabel(employee.status)}</span></td>
                     <td>
                       <div className="sm-filter-row">

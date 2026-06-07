@@ -59,6 +59,13 @@ export function OperationsDirectorSupplyMasterPage() {
       window.alert('Vui lòng nhập mã và tên nguyên liệu.');
       return;
     }
+    const isDuplicate = ingredients.some(
+      (item) => item.code.trim().toLowerCase() === ingredientForm.code.trim().toLowerCase()
+    );
+    if (isDuplicate) {
+      window.alert('Mã nguyên liệu đã tồn tại! Vui lòng nhập mã khác.');
+      return;
+    }
     if (safetyStock <= 0) {
       window.alert('Tồn an toàn phải lớn hơn 0.');
       return;

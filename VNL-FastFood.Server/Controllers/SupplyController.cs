@@ -14,6 +14,19 @@ namespace VNL_FastFood.Server.Controllers
         private readonly SupplyService _service;
         public SupplyController(SupplyService service) => _service = service;
 
+        private string GetBranchId()
+        {
+            var role = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "";
+            if (role == "OPERATIONS_DIRECTOR")
+            {
+                if (Request.Headers.TryGetValue("X-Branch-Id", out var customBranchId) && !string.IsNullOrEmpty(customBranchId))
+                {
+                    return customBranchId.ToString();
+                }
+            }
+            return User.FindFirst("branchId")?.Value ?? "";
+        }
+
         // -- Ingredients ---------------------------------------
 
         /// <summary>Danh sach nguyen lieu</summary>
@@ -108,7 +121,7 @@ namespace VNL_FastFood.Server.Controllers
         [HttpPost("transfer-requests/{id}/dispatch")]
         public async Task<IActionResult> DispatchTransfer(int id)
         {
-            var branchId = User.FindFirst("branchId")?.Value ?? "";
+            var branchId = GetBranchId();
             var result = await _service.DispatchTransferRequestAsync(id, branchId);
             return result.Success ? Ok(result) : BadRequest(result);
         }
@@ -117,7 +130,7 @@ namespace VNL_FastFood.Server.Controllers
         [HttpPost("transfer-requests/{id}/receive")]
         public async Task<IActionResult> ReceiveTransfer(int id)
         {
-            var branchId = User.FindFirst("branchId")?.Value ?? "";
+            var branchId = GetBranchId();
             var result = await _service.ReceiveTransferRequestAsync(id, branchId);
             return result.Success ? Ok(result) : BadRequest(result);
         }

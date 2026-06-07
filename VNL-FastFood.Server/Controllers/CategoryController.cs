@@ -53,7 +53,7 @@ namespace VNL_FastFood.Server.Controllers
             _context.Categories.Add(newCategory);
             await _context.SaveChangesAsync();
 
-            return Ok(new { Message = $"Đã thêm danh mục '{newCategory.CategoryName}'.", Data = newCategory });
+            return Ok(new { Success = true, Message = $"Đã thêm danh mục '{newCategory.CategoryName}'.", Data = newCategory });
         }
 
         [HttpPut("{id}")]
@@ -66,10 +66,25 @@ namespace VNL_FastFood.Server.Controllers
             if (string.IsNullOrWhiteSpace(req.CategoryName))
                 return BadRequest(new { Message = "Tên danh mục không được để trống." });
 
-            category.CategoryName = req.CategoryName.Trim();
+            string oldName = category.CategoryName;
+            string newName = req.CategoryName.Trim();
+
+            category.CategoryName = newName;
+
+            // Also update any MasterMenuItems that have this category string
+            var itemsToUpdate = await _context.MasterMenuItems
+                .Where(m => m.Category == oldName)
+                .ToListAsync();
+
+            foreach (var item in itemsToUpdate)
+            {
+                item.Category = newName;
+                item.IsSynced = false; // Need to sync again
+            }
+
             await _context.SaveChangesAsync();
 
-            return Ok(new { Message = "Cập nhật thành công.", Data = category });
+            return Ok(new { Success = true, Message = "Cập nhật thành công.", Data = category });
         }
 
         [HttpDelete("{id}")]
@@ -86,7 +101,7 @@ namespace VNL_FastFood.Server.Controllers
             _context.Categories.Remove(category);
             await _context.SaveChangesAsync();
 
-            return Ok(new { Message = $"Đã xóa danh mục '{category.CategoryName}'." });
+            return Ok(new { Success = true, Message = $"Đã xóa danh mục '{category.CategoryName}'." });
         }
     }
     public class CategoryRequest
