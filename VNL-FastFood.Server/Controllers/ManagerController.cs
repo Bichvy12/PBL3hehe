@@ -240,6 +240,47 @@ namespace VNL_FastFood.Server.Controllers
             return result.Success ? Ok(result) : BadRequest(result);
         }
 
+        /// <summary>Tao hang loat yeu cau nhap hang</summary>
+        [HttpPost("import-requests/batch")]
+        public async Task<IActionResult> CreateBranchImportRequestsBatch([FromBody] List<CreateBranchImportRequest> requests)
+        {
+            if (requests == null || !requests.Any())
+            {
+                return BadRequest(new { success = false, message = "Danh sách yêu cầu rỗng." });
+            }
+
+            var branchId = GetBranchId();
+            var branch = await _context.Branches.FindAsync(branchId);
+            var successCount = 0;
+
+            foreach (var req in requests)
+            {
+                var ingredient = await _context.Ingredients.FindAsync(req.IngredientId);
+                if (ingredient == null) continue;
+
+                var dto = new CreateImportRequestRequest
+                {
+                    BranchID = branchId,
+                    IngredientID = req.IngredientId,
+                    Quantity = req.Quantity,
+                    Reason = req.Note ?? "",
+                    Priority = "normal"
+                };
+
+                var result = await _supplyService.CreateImportRequestAsync(dto);
+                if (result.Success && result.Data is ImportRequest created)
+                {
+                    created.BranchName = branch?.Name ?? branchId;
+                    created.IngredientName = ingredient.Name;
+                    created.Unit = ingredient.Unit;
+                    await _context.SaveChangesAsync();
+                    successCount++;
+                }
+            }
+
+            return Ok(new { success = true, message = $"Đã tạo thành công {successCount}/{requests.Count} yêu cầu nhập hàng." });
+        }
+
         /// <summary>Xac nhan da nhan hang thuc te -> tang ton kho</summary>
         [HttpPost("import-requests/{id}/receive")]
         public async Task<IActionResult> ConfirmReceipt(int id)

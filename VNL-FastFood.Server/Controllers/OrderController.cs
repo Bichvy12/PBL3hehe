@@ -828,6 +828,8 @@ namespace VNL_FastFood.Server.Controllers
             var items = order.Items?.ToList();
             if (items == null || items.Count == 0) return;
 
+            var ingredientUsageMap = new Dictionary<int, decimal>();
+
             foreach (var item in items)
             {
                 // Tìm MasterMenuItem tương ứng qua tên món
@@ -878,26 +880,59 @@ namespace VNL_FastFood.Server.Controllers
                         // Tính lượng tiêu hao: Quantity * BOM.Quantity * (1 + WastageRate/100)
                         decimal usage = target.Quantity * bom.Quantity * (1 + bom.WastageRate / 100m);
 
-                        var inv = await _context.BranchInventories
-                            .FirstOrDefaultAsync(bi => bi.BranchID == branchId && bi.IngredientID == bom.IngredientID);
-
-                        if (inv != null)
+                        // Tìm đơn vị của nguyên liệu để chuyển đổi nếu cần
+                        var ingredient = await _context.Ingredients.FindAsync(bom.IngredientID);
+                        if (ingredient != null)
                         {
-                            inv.Quantity -= usage;
-                            inv.UpdatedAt = DateTime.Now;
+                            var bomUnit = bom.Unit?.Trim().ToLower();
+                            var ingUnit = ingredient.Unit?.Trim().ToLower();
+
+                            if (ingUnit == "kg" && (bomUnit == "g" || bomUnit == "gam" || bomUnit == "gram" || bomUnit == "grams"))
+                            {
+                                usage /= 1000m;
+                            }
+                            else if ((ingUnit == "lít" || ingUnit == "lit" || ingUnit == "l") && (bomUnit == "ml" || bomUnit == "mililit" || bomUnit == "milliliter" || bomUnit == "milliliters"))
+                            {
+                                usage /= 1000m;
+                            }
+                        }
+
+                        if (ingredientUsageMap.ContainsKey(bom.IngredientID))
+                        {
+                            ingredientUsageMap[bom.IngredientID] += usage;
                         }
                         else
                         {
-                            // Tạo mới với số lượng âm (cảnh báo sẽ hiển thị trên dashboard)
-                            _context.BranchInventories.Add(new BranchInventory
-                            {
-                                BranchID = branchId,
-                                IngredientID = bom.IngredientID,
-                                Quantity = -usage,
-                                UpdatedAt = DateTime.Now
-                            });
+                            ingredientUsageMap[bom.IngredientID] = usage;
                         }
                     }
+                }
+            }
+
+            // Thực hiện trừ kho thực tế một lần cho mỗi nguyên liệu
+            foreach (var kvp in ingredientUsageMap)
+            {
+                var ingredientId = kvp.Key;
+                var totalUsage = kvp.Value;
+
+                var inv = await _context.BranchInventories
+                    .FirstOrDefaultAsync(bi => bi.BranchID == branchId && bi.IngredientID == ingredientId);
+
+                if (inv != null)
+                {
+                    inv.Quantity -= totalUsage;
+                    inv.UpdatedAt = DateTime.Now;
+                }
+                else
+                {
+                    // Tạo mới với số lượng âm (cảnh báo sẽ hiển thị trên dashboard)
+                    _context.BranchInventories.Add(new BranchInventory
+                    {
+                        BranchID = branchId,
+                        IngredientID = ingredientId,
+                        Quantity = -totalUsage,
+                        UpdatedAt = DateTime.Now
+                    });
                 }
             }
 

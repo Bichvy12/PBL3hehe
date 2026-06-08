@@ -242,6 +242,7 @@ interface StoreManagerState {
 
   /* inventory actions */
   createImportRequest: (payload: { ingredientName: string; quantity: number; unit: string; reason: string }) => Promise<boolean>;
+  createImportRequestsBatch: (requests: { ingredientId: number; quantity: number; note?: string }[]) => Promise<boolean>;
   reportInventoryIssue: (itemId: string, status: InventoryStatus) => Promise<boolean>;
   confirmImportRequestReceived: (requestId: string) => Promise<boolean>;
   dispatchTransfer: (id: string) => Promise<boolean>;
@@ -682,6 +683,39 @@ export const useStoreManagerStore = create<StoreManagerState>((set, get) => ({
         },
         ...s.importRequests,
       ],
+    }));
+    return true;
+  },
+
+  createImportRequestsBatch: async (requests) => {
+    try {
+      const res = await storeManagerApi.createImportRequestsBatch(requests);
+      if (res.data?.success !== false) {
+        await get().fetchImportRequests();
+        return true;
+      }
+    } catch (err) {
+      console.warn('[StoreManager] createImportRequestsBatch error', err);
+    }
+
+    // Fallback: add locally if API fails
+    const newRequests = requests.map((payload, index) => {
+      const inv = get().inventory.find((i) => Number(i.id) === payload.ingredientId);
+      const name = inv ? inv.name : `Ingredient #${payload.ingredientId}`;
+      const unit = inv ? inv.unit : 'kg';
+      return {
+        id: `req-${Date.now()}-${index}`,
+        branchId: getBranchId(),
+        ingredientName: name,
+        quantity: payload.quantity,
+        unit: unit,
+        reason: payload.note ?? '',
+        status: 'pending' as const,
+        createdAt: new Date().toISOString(),
+      };
+    });
+    set((s) => ({
+      importRequests: [...newRequests, ...s.importRequests],
     }));
     return true;
   },

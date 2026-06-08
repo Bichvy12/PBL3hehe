@@ -9,6 +9,7 @@ export function StoreManagerInventoryPage() {
   const importRequests = useStoreManagerStore((state) => state.importRequests);
   const transferRequests = useStoreManagerStore((state) => state.transferRequests);
   const createImportRequest = useStoreManagerStore((state) => state.createImportRequest);
+  const createImportRequestsBatch = useStoreManagerStore((state) => state.createImportRequestsBatch);
   const reportInventoryIssue = useStoreManagerStore((state) => state.reportInventoryIssue);
   const confirmImportRequestReceived = useStoreManagerStore((state) => state.confirmImportRequestReceived);
   const dispatchTransfer = useStoreManagerStore((state) => state.dispatchTransfer);
@@ -20,6 +21,19 @@ export function StoreManagerInventoryPage() {
   const [form, setForm] = useState({ ingredientName: '', quantity: 0, unit: 'kg', reason: '' });
   const [submitting, setSubmitting] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
+
+  // Quick batch requests states
+  const [showQuickRequestModal, setShowQuickRequestModal] = useState(false);
+  const [quickRequests, setQuickRequests] = useState<{
+    ingredientId: number;
+    name: string;
+    unit: string;
+    currentStock: number;
+    warningThreshold: number;
+    quantity: number;
+    selected: boolean;
+  }[]>([]);
+  const [quickReason, setQuickReason] = useState('Bổ sung kho đầu ngày');
 
   const handleConfirmReceived = async (requestId: string) => {
     if (!window.confirm('Xác nhận đã nhận hàng thực tế cho yêu cầu này?')) return;
@@ -79,6 +93,58 @@ export function StoreManagerInventoryPage() {
     await reportInventoryIssue(itemId, newStatus);
   };
 
+  const handleOpenQuickRequest = () => {
+    const missing = inventory
+      .filter((item) => item.status === 'out' || item.status === 'low')
+      .map((item) => {
+        // Suggested amount = warningThreshold * 2, fallback to 10 if threshold <= 0
+        const proposedQty = item.warningThreshold > 0 ? item.warningThreshold * 2 : 10;
+        return {
+          ingredientId: Number(item.id),
+          name: item.name,
+          unit: item.unit,
+          currentStock: item.quantity,
+          warningThreshold: item.warningThreshold,
+          quantity: proposedQty,
+          selected: true,
+        };
+      });
+
+    if (missing.length === 0) {
+      window.alert('Không có nguyên liệu nào bị thiếu (Hết hàng/Sắp hết) trong kho hiện tại.');
+      return;
+    }
+
+    setQuickRequests(missing);
+    setQuickReason('Bổ sung kho đầu ngày');
+    setShowQuickRequestModal(true);
+  };
+
+  const handleSendQuickRequests = async () => {
+    const activeRequests = quickRequests.filter((r) => r.selected && r.quantity > 0);
+    if (activeRequests.length === 0) {
+      window.alert('Vui lòng chọn ít nhất một nguyên liệu với số lượng nhập lớn hơn 0.');
+      return;
+    }
+
+    setSubmitting(true);
+    const payload = activeRequests.map((r) => ({
+      ingredientId: r.ingredientId,
+      quantity: r.quantity,
+      note: quickReason.trim() || 'Bổ sung kho đầu ngày',
+    }));
+
+    const ok = await createImportRequestsBatch(payload);
+    setSubmitting(false);
+
+    if (ok) {
+      window.alert(`Đã tạo thành công ${activeRequests.length} yêu cầu nhập hàng.`);
+      setShowQuickRequestModal(false);
+    } else {
+      window.alert('Gửi yêu cầu hàng loạt thất bại. Vui lòng thử lại.');
+    }
+  };
+
   return (
     <div className="sm-grid">
       <StoreManagerPageHeading
@@ -93,13 +159,23 @@ export function StoreManagerInventoryPage() {
               <p className="sm-eyebrow">Ingredients</p>
               <h2 style={{ margin: 0 }}>Danh sách nguyên liệu</h2>
             </div>
-            <select className="sm-select" value={status} onChange={(event) => setStatus(event.target.value as 'all' | InventoryStatus)}>
-              <option value="all">Tất cả trạng thái</option>
-              <option value="safe">Ổn định</option>
-              <option value="low">Sắp hết</option>
-              <option value="out">Hết hàng</option>
-              <option value="damaged">Hư hỏng</option>
-            </select>
+            <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+              <button
+                className="sm-btn sm-btn--primary"
+                type="button"
+                onClick={handleOpenQuickRequest}
+                style={{ minHeight: '38px', padding: '0 12px', fontSize: '0.88rem' }}
+              >
+                📦 Tạo nhanh yêu cầu nhập hàng thiếu
+              </button>
+              <select className="sm-select" value={status} onChange={(event) => setStatus(event.target.value as 'all' | InventoryStatus)}>
+                <option value="all">Tất cả trạng thái</option>
+                <option value="safe">Ổn định</option>
+                <option value="low">Sắp hết</option>
+                <option value="out">Hết hàng</option>
+                <option value="damaged">Hư hỏng</option>
+              </select>
+            </div>
           </div>
 
           {loading.inventory ? (
@@ -266,6 +342,116 @@ export function StoreManagerInventoryPage() {
           </div>
         </section>
       </div>
+
+      {/* Quick Batch Import Request Modal */}
+      {showQuickRequestModal && (
+        <div className="sm-modal-overlay">
+          <div className="sm-modal">
+            <div className="sm-modal__header">
+              <h3 className="sm-modal__title">📦 Tạo nhanh yêu cầu nhập hàng thiếu</h3>
+              <button
+                className="sm-modal__close-btn"
+                type="button"
+                onClick={() => setShowQuickRequestModal(false)}
+              >
+                ×
+              </button>
+            </div>
+            <div className="sm-modal__body">
+              <p className="sm-muted" style={{ marginBottom: 16 }}>
+                Hệ thống tự động phát hiện các nguyên liệu Sắp hết hoặc Hết hàng và đề xuất số lượng nhập phù hợp (bằng Ngưỡng cảnh báo × 2).
+              </p>
+              <div className="sm-table-wrap" style={{ maxHeight: '320px', overflowY: 'auto' }}>
+                <table className="sm-table" style={{ minWidth: '100%', width: '100%' }}>
+                  <thead>
+                    <tr>
+                      <th style={{ width: '50px', textAlign: 'center' }}>Chọn</th>
+                      <th>Nguyên liệu</th>
+                      <th>Hiện tại</th>
+                      <th>Ngưỡng</th>
+                      <th style={{ width: '160px' }}>Số lượng đề xuất</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {quickRequests.map((item, idx) => (
+                      <tr key={item.ingredientId}>
+                        <td style={{ textAlign: 'center', verticalAlign: 'middle' }}>
+                          <input
+                            type="checkbox"
+                            checked={item.selected}
+                            onChange={(e) => {
+                              const updated = [...quickRequests];
+                              updated[idx].selected = e.target.checked;
+                              setQuickRequests(updated);
+                            }}
+                            style={{ width: '18px', height: '18px', cursor: 'pointer' }}
+                          />
+                        </td>
+                        <td style={{ verticalAlign: 'middle' }}>
+                          <strong>{item.name}</strong>
+                        </td>
+                        <td style={{ verticalAlign: 'middle' }}>
+                          {item.currentStock} {item.unit}
+                        </td>
+                        <td style={{ verticalAlign: 'middle' }}>
+                          {item.warningThreshold} {item.unit}
+                        </td>
+                        <td style={{ verticalAlign: 'middle' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <input
+                              className="sm-input"
+                              type="number"
+                              min="0.1"
+                              step="any"
+                              value={item.quantity}
+                              onChange={(e) => {
+                                const updated = [...quickRequests];
+                                updated[idx].quantity = Number(e.target.value);
+                                setQuickRequests(updated);
+                              }}
+                              style={{ width: '90px', minHeight: '36px', padding: '0 8px' }}
+                              disabled={!item.selected}
+                            />
+                            <span className="sm-muted">{item.unit}</span>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="sm-form-field" style={{ marginTop: 20 }}>
+                <label style={{ fontWeight: 850 }}>Lý do nhập hàng chung</label>
+                <textarea
+                  className="sm-textarea"
+                  value={quickReason}
+                  onChange={(e) => setQuickReason(e.target.value)}
+                  placeholder="Ví dụ: Bổ sung kho đầu ngày, dự phòng cuối tuần..."
+                  style={{ minHeight: '70px' }}
+                />
+              </div>
+            </div>
+            <div className="sm-modal__footer">
+              <button
+                className="sm-btn sm-btn--secondary"
+                type="button"
+                onClick={() => setShowQuickRequestModal(false)}
+              >
+                Hủy bỏ
+              </button>
+              <button
+                className="sm-btn sm-btn--primary"
+                type="button"
+                onClick={handleSendQuickRequests}
+                disabled={submitting}
+              >
+                {submitting ? 'Đang gửi...' : 'Gửi yêu cầu hàng loạt'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

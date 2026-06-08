@@ -55,6 +55,9 @@ export const storeManagerApi = {
   createImportRequest: (data: { ingredientId: number; quantity: number; note?: string }) =>
     axiosClient.post('/manager/import-requests', data),
 
+  createImportRequestsBatch: (requests: { ingredientId: number; quantity: number; note?: string }[]) =>
+    axiosClient.post('/manager/import-requests/batch', requests),
+
   updateImportRequestStatus: (id: number, status: string) =>
     axiosClient.put(`/manager/import-requests/${id}/status`, { status }),
 
